@@ -18,6 +18,7 @@ public class ApplicationDbContext : DbContext
     // Clasificación y Geografía
     public DbSet<Categoria> Categorias { get; set; }
     public DbSet<Zona> Zonas { get; set; }
+    public DbSet<Provincia> Provincias { get; set; }
     public DbSet<ProfesionalCategoria> ProfesionalesCategorias { get; set; }
     public DbSet<ProfesionalZona> ProfesionalesZonas { get; set; }
 
@@ -129,6 +130,21 @@ public class ApplicationDbContext : DbContext
         modelBuilder.Entity<Profesional>()
             .Property(p => p.TarifaBase)
             .HasPrecision(10, 2);
+
+        // 6. Zonas (ciudades) pertenecen a una Provincia
+        modelBuilder.Entity<Zona>()
+            .HasOne(z => z.Provincia)
+            .WithMany(p => p.Zonas)
+            .HasForeignKey(z => z.IdProvincia)
+            .OnDelete(DeleteBehavior.Restrict);
+
+        modelBuilder.Entity<Zona>()
+            .HasIndex(z => new { z.IdProvincia, z.Nombre })
+            .IsUnique();
+
+        modelBuilder.Entity<Provincia>()
+            .HasIndex(p => p.Nombre)
+            .IsUnique();
 
         
     }

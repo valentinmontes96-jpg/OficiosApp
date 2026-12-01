@@ -100,7 +100,7 @@
                 @if (NombresZonas.Any())
                 {
                     <div>
-                        <h3 class="text-xs font-bold text-gray-700 uppercase tracking-wider mb-1.5">Zonas de cobertura</h3>
+                        <h3 class="text-xs font-bold text-gray-700 uppercase tracking-wider mb-1.5">Ciudades de cobertura</h3>
                         <div class="flex flex-wrap gap-1.5">
                             @foreach (var zona in NombresZonas)
                             {
@@ -202,7 +202,7 @@
 
     private List<string> NombresZonas =>
         profesional?.IdsZonas
-            .Select(id => zonas.FirstOrDefault(z => z.IdZona == id)?.Nombre)
+            .Select(id => zonas.FirstOrDefault(z => z.IdZona == id)?.NombreCompleto)
             .Where(n => !string.IsNullOrWhiteSpace(n))
             .Select(n => n!)
             .ToList() ?? new();

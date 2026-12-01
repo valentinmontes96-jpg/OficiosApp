@@ -10,7 +10,7 @@
 @inject NavigationManager Navigation
 @inject ISnackbar Snackbar
 
-<PageTitle>Gestión de Zonas — OficiosApp</PageTitle>
+<PageTitle>Ciudades — OficiosApp</PageTitle>
 
 <MudThemeProvider Theme="AdminTheme" IsDarkMode="true" />
 <MudSnackbarProvider />
@@ -34,10 +34,10 @@
                         Módulo Admin
                     </MudText>
                     <MudText Typo="Typo.h3" Style="font-weight: 800; letter-spacing: -1px; color: #f8fafc;">
-                        Zonas de Cobertura
+                        Ciudades de Cobertura
                     </MudText>
                     <MudText Typo="Typo.subtitle1" Style="color: #94a3b8; font-weight: 300;">
-                        Administrá las áreas geográficas y códigos postales donde operan los profesionales.
+                        Administrá las ciudades, agrupadas por provincia, donde operan los profesionales.
                     </MudText>
                 </MudStack>
 
@@ -47,16 +47,16 @@
                            OnClick="AbrirModalCreacion"
                            Class="px-5 py-2"
                            Style="border-radius: 10px; font-weight: 700; text-transform: none; color: #05080f;">
-                    Nueva Zona
+                    Nueva Ciudad
                 </MudButton>
             </MudStack>
 
             <!-- Filtros y Métricas -->
             <MudPaper Class="pa-4 mb-8 filter-bar rounded-xl" Elevation="0" Outlined="true">
                 <MudGrid Spacing="2" AlignItems="AlignItems.Center">
-                    <MudItem xs="12" md="6">
+                    <MudItem xs="12" md="4">
                         <MudTextField @bind-Value="filtroTexto"
-                                      Placeholder="Buscar por barrio, ciudad o código postal..."
+                                      Placeholder="Buscar ciudad, provincia o código postal..."
                                       Adornment="Adornment.Start"
                                       AdornmentIcon="@Icons.Material.Rounded.Search"
                                       IconSize="Size.Medium"
@@ -66,7 +66,17 @@
                                       Style="background-color: #05080f; border-radius: 8px;" />
                     </MudItem>
 
-                    <MudItem xs="12" md="6" Class="d-flex justify-end align-center flex-wrap gap-3">
+                    <MudItem xs="12" md="3">
+                        <select class="native-select" @bind="filtroProvincia">
+                            <option value="0">Todas las provincias</option>
+                            @foreach (var p in provincias)
+                            {
+                                <option value="@p.IdProvincia">@p.Nombre</option>
+                            }
+                        </select>
+                    </MudItem>
+
+                    <MudItem xs="12" md="5" Class="d-flex justify-end align-center flex-wrap gap-3">
                         <MudSwitch T="bool"
                                    Value="soloActivas"
                                    ValueChanged="OnSoloActivasChanged"
@@ -85,88 +95,86 @@
                 </MudGrid>
             </MudPaper>
 
-            <!-- Grilla de Zonas -->
+            <!-- Ciudades agrupadas por provincia -->
             @if (cargando)
             {
                 <MudStack AlignItems="AlignItems.Center" Justify="Justify.Center" Class="py-16">
                     <MudProgressCircular Color="Color.Warning" Indeterminate="true" Size="Size.Large" />
-                    <MudText Typo="Typo.body2" Style="color: #64748b;" Class="mt-4">Cargando zonas de cobertura...</MudText>
+                    <MudText Typo="Typo.body2" Style="color: #64748b;" Class="mt-4">Cargando ciudades...</MudText>
                 </MudStack>
             }
             else if (!zonasFiltradas.Any())
             {
                 <MudStack AlignItems="AlignItems.Center" Justify="Justify.Center" Class="py-16">
                     <MudIcon Icon="@Icons.Material.Rounded.LocationOff" Size="Size.Large" Style="color: #334155; font-size: 4rem;" />
-                    <MudText Typo="Typo.h6" Style="color: #f8fafc;" Class="mt-4">No se encontraron zonas</MudText>
-                    <MudText Typo="Typo.body2" Style="color: #64748b;">Podés registrar una nueva zona geográfica con el botón superior.</MudText>
+                    <MudText Typo="Typo.h6" Style="color: #f8fafc;" Class="mt-4">No se encontraron ciudades</MudText>
+                    <MudText Typo="Typo.body2" Style="color: #64748b;">Podés registrar una nueva ciudad con el botón superior.</MudText>
                 </MudStack>
             }
             else
             {
-                <MudGrid Spacing="4">
-                    @foreach (var z in zonasFiltradas)
-                    {
-                        <MudItem xs="12" sm="6" md="4" lg="3">
-                            <MudPaper Class="pa-5 zone-card rounded-xl d-flex flex-column" Elevation="0" Outlined="true" Style="height: 100%;">
+                @foreach (var grupo in zonasAgrupadas)
+                {
+                    <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="2" Class="mb-3 mt-6">
+                        <MudIcon Icon="@Icons.Material.Rounded.Map" Style="color: #f59e0b;" />
+                        <MudText Typo="Typo.h5" Style="font-weight: 700; color: #f8fafc;">@grupo.Key</MudText>
+                        <MudChip T="string" Size="Size.Small" Style="background-color: #0f172a; border: 1px solid #1e293b; color: #cbd5e1;">
+                            @grupo.Count() ciudades
+                        </MudChip>
+                    </MudStack>
 
-                                <!-- Icono y Estado -->
-                                <MudStack Row="true" Justify="Justify.SpaceBetween" AlignItems="AlignItems.Start" Class="mb-3">
-                                    <MudAvatar Style="background: linear-gradient(135deg, #1e293b, #0f172a); border: 1px solid #334155; color: #f59e0b;" Size="Size.Large">
-                                        <MudIcon Icon="@Icons.Material.Rounded.Place" Size="Size.Medium" />
-                                    </MudAvatar>
+                    <MudGrid Spacing="3">
+                        @foreach (var z in grupo)
+                        {
+                            <MudItem xs="12" sm="6" md="4" lg="3">
+                                <MudPaper Class="pa-4 zone-card rounded-xl d-flex flex-column" Elevation="0" Outlined="true" Style="height: 100%;">
 
-                                    @if (z.Activa)
-                                    {
-                                        <MudChip T="string" Size="Size.Small" Style="background-color: rgba(16, 185, 129, 0.1); color: #34d399; border: 1px solid rgba(16, 185, 129, 0.2); font-weight: 600;">
-                                            Activa
-                                        </MudChip>
-                                    }
-                                    else
-                                    {
-                                        <MudChip T="string" Size="Size.Small" Style="background-color: rgba(239, 68, 68, 0.1); color: #f87171; border: 1px solid rgba(239, 68, 68, 0.2); font-weight: 600;">
-                                            Inactiva
-                                        </MudChip>
-                                    }
-                                </MudStack>
+                                    <MudStack Row="true" Justify="Justify.SpaceBetween" AlignItems="AlignItems.Start" Class="mb-2">
+                                        <MudText Typo="Typo.caption" Style="color: #64748b; font-family: monospace;">ID #@z.IdZona</MudText>
 
-                                <!-- Datos de la Zona -->
-                                <MudText Typo="Typo.caption" Style="color: #64748b; font-family: monospace;">ID #@z.IdZona</MudText>
-                                <MudText Typo="Typo.h6" Style="font-weight: 700; color: #f8fafc; line-height: 1.2;" Class="mb-3 text-truncate" title="@z.Nombre">
-                                    @z.Nombre
-                                </MudText>
+                                        @if (z.Activa)
+                                        {
+                                            <MudChip T="string" Size="Size.Small" Style="background-color: rgba(16, 185, 129, 0.1); color: #34d399; border: 1px solid rgba(16, 185, 129, 0.2); font-weight: 600;">
+                                                Activa
+                                            </MudChip>
+                                        }
+                                        else
+                                        {
+                                            <MudChip T="string" Size="Size.Small" Style="background-color: rgba(239, 68, 68, 0.1); color: #f87171; border: 1px solid rgba(239, 68, 68, 0.2); font-weight: 600;">
+                                                Inactiva
+                                            </MudChip>
+                                        }
+                                    </MudStack>
 
-                                <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="2" Class="mb-6">
-                                    <MudIcon Icon="@Icons.Material.Rounded.MarkunreadMailbox" Size="Size.Small" Style="color: #64748b;" />
-                                    @if (!string.IsNullOrWhiteSpace(z.CodigoPostal))
-                                    {
-                                        <MudText Typo="Typo.caption" Style="color: #cbd5e1; font-family: monospace; background-color: #0f172a; border: 1px solid #1e293b; padding: 2px 8px; border-radius: 6px;">
-                                            CP: @z.CodigoPostal
-                                        </MudText>
-                                    }
-                                    else
-                                    {
-                                        <MudText Typo="Typo.caption" Style="color: #64748b;">Sin código postal</MudText>
-                                    }
-                                </MudStack>
+                                    <MudText Typo="Typo.h6" Style="font-weight: 700; color: #f8fafc; line-height: 1.2;" Class="text-truncate" title="@z.NombreCompleto">
+                                        @z.Nombre
+                                    </MudText>
+                                    <MudText Typo="Typo.caption" Style="color: #94a3b8;" Class="mb-3">
+                                        @(string.IsNullOrWhiteSpace(z.Provincia) ? "Sin provincia asignada" : z.Provincia)
+                                        @if (!string.IsNullOrWhiteSpace(z.CodigoPostal))
+                                        {
+                                            <span> · CP @z.CodigoPostal</span>
+                                        }
+                                    </MudText>
 
-                                <!-- Acciones -->
-                                <MudStack Row="true" Spacing="2" Class="mt-auto pt-4" Style="border-top: 1px solid rgba(255,255,255,0.05);">
-                                    <MudButton Variant="Variant.Outlined"
-                                               StartIcon="@Icons.Material.Rounded.Edit"
-                                               Class="flex-grow-1 action-btn"
-                                               OnClick="@(() => AbrirModalEdicion(z))">
-                                        Editar
-                                    </MudButton>
-                                    <MudIconButton Icon="@Icons.Material.Rounded.DeleteOutline"
-                                                   Variant="Variant.Outlined"
-                                                   Class="danger-btn"
-                                                   Title="Eliminar zona"
-                                                   OnClick="@(() => EliminarZona(z.IdZona))" />
-                                </MudStack>
-                            </MudPaper>
-                        </MudItem>
-                    }
-                </MudGrid>
+                                    <MudStack Row="true" Spacing="2" Class="mt-auto pt-3" Style="border-top: 1px solid rgba(255,255,255,0.05);">
+                                        <MudButton Variant="Variant.Outlined"
+                                                   StartIcon="@Icons.Material.Rounded.Edit"
+                                                   Class="flex-grow-1 action-btn"
+                                                   OnClick="@(() => AbrirModalEdicion(z))">
+                                            Editar
+                                        </MudButton>
+                                        <MudIconButton Icon="@Icons.Material.Rounded.DeleteOutline"
+                                                       Variant="Variant.Outlined"
+                                                       Class="danger-btn"
+                                                       title="Desactivar ciudad"
+                                                       OnClick="@(() => EliminarZona(z.IdZona))" />
+                                    </MudStack>
+                                </MudPaper>
+                            </MudItem>
+                        }
+                    </MudGrid>
+                }
             }
         </MudContainer>
 
@@ -180,7 +188,7 @@
                         <MudIcon Icon="@(esEdicion ? Icons.Material.Rounded.EditLocationAlt : Icons.Material.Rounded.AddLocationAlt)"
                                  Style="color: #f59e0b;" />
                         <MudText Typo="Typo.h6" Style="font-weight: 700; color: #f8fafc;">
-                            @(esEdicion ? "Editar Zona" : "Nueva Zona")
+                            @(esEdicion ? "Editar Ciudad" : "Nueva Ciudad")
                         </MudText>
                     </MudStack>
                     <MudIconButton Icon="@Icons.Material.Rounded.Close" Size="Size.Small" OnClick="CerrarModal" Style="color: #94a3b8;" />
@@ -195,9 +203,20 @@
                         </MudAlert>
                     }
 
+                    <div>
+                        <label class="field-label">Provincia *</label>
+                        <select class="native-select" @bind="formIdProvincia">
+                            <option value="0">Seleccioná una provincia</option>
+                            @foreach (var p in provincias)
+                            {
+                                <option value="@p.IdProvincia">@p.Nombre</option>
+                            }
+                        </select>
+                    </div>
+
                     <MudTextField @bind-Value="formNombre"
-                                  Label="Nombre de la Zona / Ciudad / Barrio *"
-                                  Placeholder="Ej: Centro, Villa Santillán, Zona Norte"
+                                  Label="Ciudad / Localidad *"
+                                  Placeholder="Ej: Santa Rosa, General Pico"
                                   MaxLength="100"
                                   Variant="Variant.Outlined"
                                   Margin="Margin.Dense"
@@ -215,7 +234,7 @@
                     {
                         <MudSwitch @bind-Value="formActiva"
                                    Color="Color.Success"
-                                   Label="Zona Activa en la Plataforma"
+                                   Label="Ciudad activa en la plataforma"
                                    Style="color: #cbd5e1;" />
                     }
                 </MudStack>
@@ -237,7 +256,7 @@
                         }
                         else
                         {
-                            <span>@(esEdicion ? "Guardar Cambios" : "Crear Zona")</span>
+                            <span>@(esEdicion ? "Guardar Cambios" : "Crear Ciudad")</span>
                         }
                     </MudButton>
                 </MudStack>
@@ -280,6 +299,35 @@
         background-color: #0b0f19 !important;
         border-color: #334155 !important;
     }
+
+    .field-label {
+        display: block;
+        color: #e2e8f0;
+        font-weight: 600;
+        font-size: 0.8rem;
+        margin-bottom: 6px;
+    }
+
+    .native-select {
+        width: 100%;
+        background-color: #1e293b;
+        color: #ffffff;
+        border: 1.5px solid #475569;
+        border-radius: 8px;
+        padding: 9px 12px;
+        font-size: 0.95rem;
+        font-weight: 500;
+        outline: none;
+    }
+
+        .native-select:focus {
+            border-color: #f59e0b;
+        }
+
+        .native-select option {
+            background-color: #1e293b;
+            color: #ffffff;
+        }
 
     .action-btn {
         border-color: #334155 !important;
@@ -359,24 +407,26 @@
     {
         PaletteDark = new PaletteDark()
         {
-            Primary = "#f59e0b",           // Ámbar para foco de inputs y acentos principales
-            Secondary = "#3b82f6",         // Azul secundario
-            Success = "#10b981",           // Verde estados activos
-            Warning = "#f59e0b",           // Ámbar botones principales
-            Error = "#ef4444",             // Rojo errores y bajas
-            Background = "#05080f",        // Fondo general de pantalla (body)
-            Surface = "#0b0f19",           // Fondo de tarjetas y modales
+            Primary = "#f59e0b",
+            Secondary = "#3b82f6",
+            Success = "#10b981",
+            Warning = "#f59e0b",
+            Error = "#ef4444",
+            Background = "#05080f",
+            Surface = "#0b0f19",
             AppbarBackground = "#05080f",
-            TextPrimary = "#ffffff",       // Texto dentro de los inputs en blanco puro
-            TextSecondary = "#e2e8f0",     // Labels de los inputs bien claros
-            LinesDefault = "#475569",      // Bordes generales visibles
-            LinesInputs = "#64748b",       // Bordes de inputs
-            ActionDefault = "#cbd5e1"      // Íconos de inputs
+            TextPrimary = "#ffffff",
+            TextSecondary = "#e2e8f0",
+            LinesDefault = "#475569",
+            LinesInputs = "#64748b",
+            ActionDefault = "#cbd5e1"
         }
     };
 
     private List<ZonaResponseDto> zonas = new();
+    private List<ProvinciaResponseDto> provincias = new();
     private string filtroTexto = string.Empty;
+    private int filtroProvincia = 0;
     private bool soloActivas = false;
     private bool cargando = true;
     private bool guardando = false;
@@ -384,6 +434,7 @@
     private bool mostrarModal = false;
     private bool esEdicion = false;
     private int idSeleccionado = 0;
+    private int formIdProvincia = 0;
     private string formNombre = string.Empty;
     private string? formCodigoPostal;
     private bool formActiva = true;
@@ -391,6 +442,7 @@
 
     protected override async Task OnInitializedAsync()
     {
+        provincias = await ZonaService.ObtenerProvinciasAsync();
         await CargarZonas();
     }
 
@@ -409,7 +461,7 @@
         }
         catch (Exception ex)
         {
-            Console.WriteLine($"Error al consultar zonas: {ex.Message}");
+            Console.WriteLine($"Error al consultar ciudades: {ex.Message}");
             zonas = new List<ZonaResponseDto>();
         }
         finally
@@ -422,21 +474,39 @@
     {
         get
         {
-            if (string.IsNullOrWhiteSpace(filtroTexto))
-                return zonas;
+            var resultado = zonas.AsEnumerable();
 
-            var f = filtroTexto.Trim().ToLower();
-            return zonas.Where(z =>
-                (z.Nombre != null && z.Nombre.ToLower().Contains(f)) ||
-                (z.CodigoPostal != null && z.CodigoPostal.ToLower().Contains(f))
-            ).ToList();
+            if (filtroProvincia != 0)
+                resultado = resultado.Where(z => z.IdProvincia == filtroProvincia);
+
+            if (!string.IsNullOrWhiteSpace(filtroTexto))
+            {
+                var f = filtroTexto.Trim().ToLower();
+                resultado = resultado.Where(z =>
+                    (z.Nombre != null && z.Nombre.ToLower().Contains(f)) ||
+                    (z.Provincia != null && z.Provincia.ToLower().Contains(f)) ||
+                    (z.CodigoPostal != null && z.CodigoPostal.ToLower().Contains(f)));
+            }
+
+            return resultado.ToList();
         }
     }
+
+    private IEnumerable<IGrouping<string, ZonaResponseDto>> zonasAgrupadas =>
+        zonasFiltradas
+            .OrderBy(z => string.IsNullOrWhiteSpace(z.Provincia) ? 1 : 0)
+            .ThenBy(z => z.Provincia)
+            .ThenBy(z => z.Nombre)
+            .GroupBy(z => string.IsNullOrWhiteSpace(z.Provincia) ? "Sin provincia asignada" : z.Provincia);
 
     private void AbrirModalCreacion()
     {
         esEdicion = false;
         idSeleccionado = 0;
+        // Por defecto sugerimos la provincia filtrada, o La Pampa si existe
+        formIdProvincia = filtroProvincia != 0
+            ? filtroProvincia
+            : provincias.FirstOrDefault(p => p.Nombre == "La Pampa")?.IdProvincia ?? 0;
         formNombre = string.Empty;
         formCodigoPostal = null;
         formActiva = true;
@@ -448,6 +518,7 @@
     {
         esEdicion = true;
         idSeleccionado = zona.IdZona;
+        formIdProvincia = zona.IdProvincia ?? 0;
         formNombre = zona.Nombre;
         formCodigoPostal = zona.CodigoPostal;
         formActiva = zona.Activa;
@@ -463,9 +534,14 @@
 
     private async Task GuardarZona()
     {
+        if (formIdProvincia == 0)
+        {
+            mensajeError = "Seleccioná una provincia.";
+            return;
+        }
         if (string.IsNullOrWhiteSpace(formNombre))
         {
-            mensajeError = "El nombre de la zona es obligatorio.";
+            mensajeError = "El nombre de la ciudad es obligatorio.";
             return;
         }
 
@@ -474,40 +550,41 @@
 
         try
         {
-            bool ok;
+            (bool ok, string? error) resultado;
             if (esEdicion)
             {
                 var dto = new ActualizarZonaDto
                 {
                     Nombre = formNombre.Trim(),
+                    IdProvincia = formIdProvincia,
                     CodigoPostal = string.IsNullOrWhiteSpace(formCodigoPostal) ? null : formCodigoPostal.Trim(),
                     Activa = formActiva
                 };
 
-                ok = await ZonaService.ActualizarAsync(idSeleccionado, dto);
+                resultado = await ZonaService.ActualizarAsync(idSeleccionado, dto);
             }
             else
             {
                 var dto = new CrearZonaDto
                 {
                     Nombre = formNombre.Trim(),
+                    IdProvincia = formIdProvincia,
                     CodigoPostal = string.IsNullOrWhiteSpace(formCodigoPostal) ? null : formCodigoPostal.Trim()
                 };
 
-                ok = await ZonaService.CrearAsync(dto);
+                resultado = await ZonaService.CrearAsync(dto);
             }
 
-            if (ok)
+            if (resultado.ok)
             {
                 mostrarModal = false;
-                Snackbar.Add(esEdicion ? "Zona actualizada correctamente." : "Zona creada con éxito.", Severity.Success);
+                Snackbar.Add(esEdicion ? "Ciudad actualizada correctamente." : "Ciudad creada con éxito.", Severity.Success);
                 zonas = await ZonaService.ObtenerTodasAsync(soloActivas);
             }
             else
             {
-                mensajeError = esEdicion
-                    ? "No se pudo actualizar la zona. Verificá los datos o permisos."
-                    : "No se pudo crear la zona.";
+                mensajeError = resultado.error
+                    ?? (esEdicion ? "No se pudo actualizar la ciudad. Verificá los datos o permisos." : "No se pudo crear la ciudad.");
             }
         }
         catch (Exception ex)
@@ -525,12 +602,12 @@
         var ok = await ZonaService.EliminarAsync(id);
         if (ok)
         {
-            Snackbar.Add("Zona eliminada.", Severity.Info);
+            Snackbar.Add("Ciudad desactivada.", Severity.Info);
             zonas = await ZonaService.ObtenerTodasAsync(soloActivas);
         }
         else
         {
-            Snackbar.Add("No se pudo eliminar la zona.", Severity.Error);
+            Snackbar.Add("No se pudo desactivar la ciudad.", Severity.Error);
         }
     }
 }

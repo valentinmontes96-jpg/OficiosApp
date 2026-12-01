@@ -105,20 +105,103 @@ public class CustomAuthStateProvider : AuthenticationStateProvider
         NotifyAuthenticationStateChanged(Task.FromResult(new AuthenticationState(claimsPrincipal)));
     }
 
-    private static IEnumerable<Claim> ParseClaimsFromJwt(string jwt)
+    public static IEnumerable<Claim> ParseClaimsFromJwt(string jwt)
     {
-        var payload = jwt.Split('.')[1];
-        var jsonBytes = ParseBase64WithoutPadding(payload);
-        var keyValuePairs = JsonSerializer.Deserialize<Dictionary<string, object>>(jsonBytes);
+        var partes = jwt.Split('.');
+        if (partes.Length < 2)
+            return Enumerable.Empty<Claim>();
+
+        var jsonBytes = ParseBase64WithoutPadding(partes[1]);
+        var keyValuePairs = JsonSerializer.Deserialize<Dictionary<string, JsonElement>>(jsonBytes);
 
         if (keyValuePairs == null)
             return Enumerable.Empty<Claim>();
 
-        return keyValuePairs.Select(kvp => new Claim(kvp.Key, kvp.Value?.ToString() ?? string.Empty));
+        var claims = new List<Claim>();
+        string? idRolNormalizado = null;
+        string? nombreNormalizado = null;
+
+        foreach (var kvp in keyValuePairs)
+        {
+            if (kvp.Value.ValueKind == JsonValueKind.Array)
+            {
+                foreach (var item in kvp.Value.EnumerateArray())
+                {
+                    var val = ExtraerTexto(item);
+                    claims.Add(new Claim(kvp.Key, val));
+                    idRolNormalizado ??= DetectarIdRol(kvp.Key, val);
+                }
+            }
+            else
+            {
+                var val = ExtraerTexto(kvp.Value);
+                claims.Add(new Claim(kvp.Key, val));
+                idRolNormalizado ??= DetectarIdRol(kvp.Key, val);
+
+                if (nombreNormalizado == null &&
+                    (kvp.Key.Equals("unique_name", StringComparison.OrdinalIgnoreCase) ||
+                     kvp.Key.Equals("name", StringComparison.OrdinalIgnoreCase) ||
+                     kvp.Key.Equals(ClaimTypes.Name, StringComparison.OrdinalIgnoreCase)))
+                {
+                    nombreNormalizado = val;
+                }
+            }
+        }
+
+        if (!string.IsNullOrWhiteSpace(idRolNormalizado) &&
+            !claims.Any(c => c.Type == "IdRol" && c.Value == idRolNormalizado))
+        {
+            claims.Add(new Claim("IdRol", idRolNormalizado));
+        }
+
+        if (!string.IsNullOrWhiteSpace(nombreNormalizado) &&
+            !claims.Any(c => c.Type == ClaimTypes.Name))
+        {
+            claims.Add(new Claim(ClaimTypes.Name, nombreNormalizado));
+        }
+
+        return claims;
+    }
+
+    private static string ExtraerTexto(JsonElement element) => element.ValueKind switch
+    {
+        JsonValueKind.String => element.GetString() ?? string.Empty,
+        JsonValueKind.Number => element.GetRawText(),
+        JsonValueKind.True => "true",
+        JsonValueKind.False => "false",
+        JsonValueKind.Null => string.Empty,
+        _ => element.ToString()
+    };
+
+    private static string? DetectarIdRol(string claimKey, string valor)
+    {
+        if (string.IsNullOrWhiteSpace(valor))
+            return null;
+
+        var esClaveRol =
+            claimKey.Equals("IdRol", StringComparison.OrdinalIgnoreCase) ||
+            claimKey.Equals("role", StringComparison.OrdinalIgnoreCase) ||
+            claimKey.Equals("roles", StringComparison.OrdinalIgnoreCase) ||
+            claimKey.Equals(ClaimTypes.Role, StringComparison.OrdinalIgnoreCase);
+
+        if (!esClaveRol)
+            return null;
+
+        var v = valor.Trim();
+        if (v == "1" || v.Contains("Admin", StringComparison.OrdinalIgnoreCase))
+            return "1";
+        if (v == "3" || v.Contains("Pro", StringComparison.OrdinalIgnoreCase))
+            return "3";
+        if (v == "2" || v.Contains("Cli", StringComparison.OrdinalIgnoreCase))
+            return "2";
+
+        return v;
     }
 
     private static byte[] ParseBase64WithoutPadding(string base64)
     {
+        // Convertir Base64Url (RFC 7515) a Base64 estándar antes de decodificar
+        base64 = base64.Replace('-', '+').Replace('_', '/');
         switch (base64.Length % 4)
         {
             case 2: base64 += "=="; break;

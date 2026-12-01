@@ -13,6 +13,7 @@ public class UnitOfWork : IUnitOfWork
     public IGenericRepository<Profesional> Profesionales { get; }
     public IGenericRepository<Categoria> Categorias { get; }
     public IGenericRepository<Zona> Zonas { get; }
+    public IGenericRepository<Provincia> Provincias { get; }
     public IGenericRepository<Cita> Citas { get; }
     public IGenericRepository<EstadoCita> EstadosCita { get; }
     public IGenericRepository<Resena> Resenas { get; }
@@ -33,6 +34,7 @@ public class UnitOfWork : IUnitOfWork
         Profesionales = new GenericRepository<Profesional>(_context);
         Categorias = new GenericRepository<Categoria>(_context);
         Zonas = new GenericRepository<Zona>(_context);
+        Provincias = new GenericRepository<Provincia>(_context);
         Citas = new GenericRepository<Cita>(_context);
         EstadosCita = new GenericRepository<EstadoCita>(_context);
         Resenas = new GenericRepository<Resena>(_context);

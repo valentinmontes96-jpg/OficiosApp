@@ -1,9 +1,11 @@
 @page "/urgencias"
 @using OficiosApp.Shared.Dtos.Categoria
 @using OficiosApp.Shared.Dtos.Profesionales
+@using OficiosApp.Shared.Dtos.Zonas
 @using OficiosApp.Mobile.Services
 @inject IProfesionalMobileService ProfesionalService
 @inject ICategoriaService CategoriaService
+@inject IUbicacionService Ubicacion
 @inject NavigationManager Nav
 
 <div class="h-full flex flex-col bg-slate-50">
@@ -24,12 +26,15 @@
     </header>
 
     <main class="p-4 flex-1 overflow-y-auto space-y-4">
+        <!-- Filtro por ciudad -->
+        <SelectorCiudad Zonas="zonas" @bind-Value="idZonaFiltro" TextoTodas="Todas las ciudades" />
+
         <!-- Filtro por rubro -->
         <div class="flex gap-2 overflow-x-auto pb-1">
             <button type="button"
                     @onclick="() => idCategoriaSeleccionada = 0"
                     class="px-3 py-1.5 rounded-full text-xs font-bold shrink-0 transition-all @(idCategoriaSeleccionada == 0 ? "bg-red-600 text-white shadow-sm" : "bg-white text-gray-700 border border-gray-200")">
-                Todos (@profesionalesGuardia.Count)
+                Todos (@GuardiasEnCiudadActual.Count)
             </button>
             @foreach (var cat in categorias)
             {
@@ -52,13 +57,23 @@
         {
             <div class="bg-white p-6 rounded-2xl text-center shadow-sm border border-gray-200">
                 <span class="text-3xl block mb-2">🌙</span>
-                <p class="text-gray-800 text-sm font-bold mb-1">Sin guardias activas en este rubro</p>
-                <p class="text-gray-500 text-xs mb-4">Podés explorar todos los profesionales para agendar una visita programada.</p>
-                <button type="button"
-                        @onclick='() => Nav.NavigateTo("/explorar")'
-                        class="px-4 py-2 bg-blue-600 text-white rounded-xl text-xs font-bold">
-                    Explorar todos los profesionales
-                </button>
+                <p class="text-gray-800 text-sm font-bold mb-1">Sin guardias activas con esos filtros</p>
+                <p class="text-gray-500 text-xs mb-4">Podés probar en todas las ciudades o explorar profesionales con turno programado.</p>
+                <div class="flex flex-col gap-2">
+                    @if (idZonaFiltro != 0 || idCategoriaSeleccionada != 0)
+                    {
+                        <button type="button"
+                                @onclick="QuitarFiltrosUrgencia"
+                                class="px-4 py-2 bg-red-600 text-white rounded-xl text-xs font-bold">
+                            Ver guardias en todas las ciudades
+                        </button>
+                    }
+                    <button type="button"
+                            @onclick='() => Nav.NavigateTo("/explorar")'
+                            class="px-4 py-2 bg-blue-600 text-white rounded-xl text-xs font-bold">
+                        Explorar todos los profesionales
+                    </button>
+                </div>
             </div>
         }
         else
@@ -94,6 +109,22 @@
                                 : pro.Biografia)
                         </p>
 
+                        @if (pro.IdsZonas.Any())
+                        {
+                            <div class="flex flex-wrap gap-1.5">
+                                @foreach (var idZ in pro.IdsZonas.Take(3))
+                                {
+                                    var nomCiudad = ObtenerNombreZona(idZ);
+                                    if (!string.IsNullOrEmpty(nomCiudad))
+                                    {
+                                        <span class="text-[10px] font-semibold bg-slate-100 text-slate-700 px-2 py-0.5 rounded-md">
+                                            📍 @nomCiudad
+                                        </span>
+                                    }
+                                }
+                            </div>
+                        }
+
                         <button type="button"
                                 @onclick='() => Nav.NavigateTo($"/profesional/{pro.IdUsuario}?urgencia=true")'
                                 class="w-full py-2.5 bg-red-600 hover:bg-red-700 active:scale-95 text-white font-extrabold rounded-xl text-xs transition-all">
@@ -109,21 +140,50 @@
 @code {
     private List<ProfesionalResponseDto> profesionalesGuardia = new();
     private List<CategoriaResponseDto> categorias = new();
+    private List<ZonaResponseDto> zonas = new();
     private int idCategoriaSeleccionada = 0;
     private bool cargando = true;
 
+    private int idZonaFiltro
+    {
+        get => Ubicacion.IdZonaSeleccionada;
+        set => Ubicacion.IdZonaSeleccionada = value;
+    }
+
+    private List<ProfesionalResponseDto> GuardiasEnCiudadActual =>
+        idZonaFiltro == 0
+            ? profesionalesGuardia
+            : profesionalesGuardia.Where(p => p.IdsZonas != null && p.IdsZonas.Contains(idZonaFiltro)).ToList();
+
     private List<ProfesionalResponseDto> ProfesionalesMostrados =>
         idCategoriaSeleccionada == 0
-            ? profesionalesGuardia
-            : profesionalesGuardia.Where(p => p.IdsCategorias != null && p.IdsCategorias.Contains(idCategoriaSeleccionada)).ToList();
+            ? GuardiasEnCiudadActual
+            : GuardiasEnCiudadActual.Where(p => p.IdsCategorias != null && p.IdsCategorias.Contains(idCategoriaSeleccionada)).ToList();
 
     protected override async Task OnInitializedAsync()
     {
         cargando = true;
-        var todos = await ProfesionalService.ObtenerTodosAsync();
+        var tareaPros = ProfesionalService.ObtenerTodosAsync();
+        var tareaCats = CategoriaService.ObtenerCategoriasAsync();
+        var tareaZonas = ProfesionalService.ObtenerZonasAsync();
+
+        var todos = await tareaPros;
         profesionalesGuardia = todos.Where(p => p.DisponibleUrgencia).ToList();
-        categorias = await CategoriaService.ObtenerCategoriasAsync();
+        categorias = await tareaCats;
+        zonas = await tareaZonas;
+
+        if (idZonaFiltro != 0 && !zonas.Any(z => z.IdZona == idZonaFiltro))
+            idZonaFiltro = 0;
+
         cargando = false;
     }
-}
 
+    private void QuitarFiltrosUrgencia()
+    {
+        idZonaFiltro = 0;
+        idCategoriaSeleccionada = 0;
+    }
+
+    private string? ObtenerNombreZona(int idZona) =>
+        zonas.FirstOrDefault(z => z.IdZona == idZona)?.NombreCompleto;
+}

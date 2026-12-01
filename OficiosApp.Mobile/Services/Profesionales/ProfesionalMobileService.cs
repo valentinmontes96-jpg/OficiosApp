@@ -100,6 +100,24 @@ public class ProfesionalMobileService : IProfesionalMobileService
         }
     }
 
+    public async Task<List<ProvinciaResponseDto>> ObtenerProvinciasAsync()
+    {
+        try
+        {
+            var respuesta = await _httpClient.GetFromJsonAsync<BaseResponse<List<ProvinciaResponseDto>>>("api/zonas/provincias");
+            if (respuesta != null && respuesta.Success && respuesta.Data != null && respuesta.Data.Count > 0)
+            {
+                return respuesta.Data;
+            }
+        }
+        catch
+        {
+            // Fallback local si el servidor remoto aún no expone api/zonas/provincias
+        }
+
+        return CatalogoArgentina.ObtenerProvinciasFallback();
+    }
+
     public async Task<List<ZonaResponseDto>> ObtenerZonasAsync()
     {
         try
@@ -107,7 +125,13 @@ public class ProfesionalMobileService : IProfesionalMobileService
             var respuesta = await _httpClient.GetFromJsonAsync<BaseResponse<List<ZonaResponseDto>>>("api/zonas?soloActivas=true");
             if (respuesta != null && respuesta.Success && respuesta.Data != null)
             {
-                return respuesta.Data;
+                var lista = respuesta.Data;
+                if (lista.Any(z => string.IsNullOrWhiteSpace(z.Provincia)))
+                {
+                    var provincias = await ObtenerProvinciasAsync();
+                    CatalogoArgentina.EnriquecerZonasSinProvincia(lista, provincias);
+                }
+                return lista;
             }
             return new List<ZonaResponseDto>();
         }

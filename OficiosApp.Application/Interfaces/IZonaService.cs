@@ -6,7 +6,8 @@ namespace OficiosApp.Application.Interfaces;
 
 public interface IZonaService
 {
-    Task<BaseResponse<IEnumerable<ZonaResponseDto>>> ObtenerTodasAsync(bool soloActivas = true);
+    Task<BaseResponse<IEnumerable<ProvinciaResponseDto>>> ObtenerProvinciasAsync();
+    Task<BaseResponse<IEnumerable<ZonaResponseDto>>> ObtenerTodasAsync(bool soloActivas = true, int? idProvincia = null);
     Task<BaseResponse<ZonaResponseDto>> ObtenerPorIdAsync(int idZona);
     Task<BaseResponse<ZonaResponseDto>> CrearAsync(CrearZonaDto dto);
     Task<BaseResponse<ZonaResponseDto>> ActualizarAsync(int idZona, ActualizarZonaDto dto);

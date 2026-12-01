@@ -9,6 +9,7 @@ public interface IUnitOfWork : IDisposable
     IGenericRepository<Profesional> Profesionales { get; }
     IGenericRepository<Categoria> Categorias { get; }
     IGenericRepository<Zona> Zonas { get; }
+    IGenericRepository<Provincia> Provincias { get; }
     IGenericRepository<Cita> Citas { get; }
     IGenericRepository<EstadoCita> EstadosCita { get; }
     IGenericRepository<Resena> Resenas { get; }

@@ -16,11 +16,19 @@ public class ZonasController : ControllerBase
         _zonaService = zonaService;
     }
 
+    [HttpGet("provincias")]
+    [AllowAnonymous]
+    public async Task<IActionResult> ObtenerProvincias()
+    {
+        var resultado = await _zonaService.ObtenerProvinciasAsync();
+        return Ok(resultado);
+    }
+
     [HttpGet]
     [AllowAnonymous]
-    public async Task<IActionResult> ObtenerTodas([FromQuery] bool soloActivas = true)
+    public async Task<IActionResult> ObtenerTodas([FromQuery] bool soloActivas = true, [FromQuery] int? idProvincia = null)
     {
-        var resultado = await _zonaService.ObtenerTodasAsync(soloActivas);
+        var resultado = await _zonaService.ObtenerTodasAsync(soloActivas, idProvincia);
         return Ok(resultado);
     }
 
@@ -43,6 +51,9 @@ public class ZonasController : ControllerBase
             return BadRequest(ModelState);
 
         var resultado = await _zonaService.CrearAsync(dto);
+        if (!resultado.Success)
+            return BadRequest(resultado);
+
         return CreatedAtAction(nameof(ObtenerPorId), new { id = resultado.Data!.IdZona }, resultado);
     }
 
@@ -55,7 +66,9 @@ public class ZonasController : ControllerBase
 
         var resultado = await _zonaService.ActualizarAsync(id, dto);
         if (!resultado.Success)
-            return NotFound(resultado);
+            return resultado.ErrorMessage.Contains("no encontrada", StringComparison.OrdinalIgnoreCase)
+                ? NotFound(resultado)
+                : BadRequest(resultado);
 
         return Ok(resultado);
     }

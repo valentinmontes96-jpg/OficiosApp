@@ -226,7 +226,10 @@
                 var customAuthStateProvider = (CustomAuthStateProvider)AuthStateProvider;
                 await customAuthStateProvider.UpdateAuthenticationState(result.Token);
 
-                var idRol = ObtenerRolDesdeToken(result.Token);
+                var idRol = result.IdRol > 0
+                    ? result.IdRol.ToString()
+                    : CustomAuthStateProvider.ParseClaimsFromJwt(result.Token)
+                        .FirstOrDefault(c => c.Type == "IdRol")?.Value;
 
                 if (idRol == "1")
                 {

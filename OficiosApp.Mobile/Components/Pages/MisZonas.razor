@@ -6,6 +6,7 @@
 @inject NavigationManager Nav
 
 <div class="h-full flex flex-col bg-slate-50">
+    <!-- Header -->
     <header class="bg-slate-900 text-white px-4 py-3.5 shadow-md z-10 flex items-center gap-3">
         <button type="button"
                 @onclick='() => Nav.NavigateTo("/home-profesional")'
@@ -13,8 +14,8 @@
             ←
         </button>
         <div>
-            <h1 class="text-base font-extrabold leading-tight">Mis Zonas de Cobertura</h1>
-            <p class="text-[11px] text-slate-300">Barrios y localidades donde realizás visitas</p>
+            <h1 class="text-base font-extrabold leading-tight">Mis Ciudades de Cobertura</h1>
+            <p class="text-[11px] text-slate-300">Elegí la provincia y marcá las localidades donde trabajás</p>
         </div>
     </header>
 
@@ -23,43 +24,160 @@
         {
             <div class="flex flex-col justify-center items-center py-14 bg-white rounded-2xl border border-gray-100">
                 <div class="animate-spin rounded-full h-8 w-8 border-b-2 border-slate-800 mb-3"></div>
-                <span class="text-gray-500 text-xs font-medium">Cargando zonas...</span>
+                <span class="text-gray-500 text-xs font-medium">Cargando provincias y ciudades...</span>
             </div>
         }
         else if (zonas.Count == 0)
         {
             <div class="bg-white p-6 rounded-2xl text-center shadow-sm border border-gray-200">
-                <p class="text-gray-700 text-sm font-bold">No hay zonas cargadas en el sistema.</p>
+                <span class="text-3xl block mb-2">🗺️</span>
+                <p class="text-gray-700 text-sm font-bold">No hay ciudades cargadas todavía.</p>
+                <p class="text-gray-500 text-xs mt-1">Un administrador puede habilitarlas desde el panel web.</p>
             </div>
         }
         else
         {
-            <div class="space-y-2.5">
-                @foreach (var zona in zonas)
+            <!-- Resumen de ciudades elegidas (chips multi-provincia) -->
+            <div class="bg-white p-3.5 rounded-2xl border border-gray-200 shadow-sm space-y-2">
+                <div class="flex items-center justify-between">
+                    <span class="text-xs font-extrabold text-gray-800">
+                        Tu cobertura actual (@seleccionadas.Count @(seleccionadas.Count == 1 ? "ciudad" : "ciudades"))
+                    </span>
+                    @if (seleccionadas.Count > 0)
+                    {
+                        <button type="button"
+                                @onclick="LimpiarTodas"
+                                class="text-[11px] font-bold text-red-600 hover:underline">
+                            Vaciar todo
+                        </button>
+                    }
+                </div>
+
+                @if (ZonasSeleccionadasDetalle.Count == 0)
                 {
-                    var seleccionada = seleccionadas.Contains(zona.IdZona);
-
-                    <div @onclick="() => AlternarZona(zona.IdZona)"
-                         class="p-3.5 rounded-2xl border cursor-pointer transition-all flex items-center justify-between gap-3 @(seleccionada ? "bg-amber-50 border-amber-500 shadow-sm" : "bg-white border-gray-200")">
-                        <div class="flex items-center gap-3">
-                            <div class="w-10 h-10 rounded-xl flex items-center justify-center text-lg @(seleccionada ? "bg-amber-500 text-slate-950" : "bg-slate-100 text-slate-700")">
-                                📍
-                            </div>
-                            <div>
-                                <h3 class="text-sm font-bold text-gray-900">@zona.Nombre</h3>
-                                @if (!string.IsNullOrWhiteSpace(zona.CodigoPostal))
-                                {
-                                    <span class="text-[11px] text-gray-500">CP: @zona.CodigoPostal</span>
-                                }
-                            </div>
-                        </div>
-
-                        <div class="w-6 h-6 rounded-full border-2 flex items-center justify-center text-xs font-extrabold @(seleccionada ? "bg-amber-500 border-amber-500 text-slate-950" : "border-gray-300 text-transparent")">
-                            ✓
-                        </div>
+                    <p class="text-xs text-gray-400">Todavía no seleccionaste ninguna ciudad.</p>
+                }
+                else
+                {
+                    <div class="flex flex-wrap gap-1.5 max-h-28 overflow-y-auto pr-1">
+                        @foreach (var z in ZonasSeleccionadasDetalle)
+                        {
+                            <button type="button"
+                                    @onclick="() => QuitarZona(z.IdZona)"
+                                    class="inline-flex items-center gap-1.5 bg-amber-100 text-slate-900 border border-amber-300 px-2.5 py-1 rounded-full text-[11px] font-bold active:scale-95 transition-transform">
+                                <span>📍 @z.NombreCompleto</span>
+                                <span class="text-slate-600 font-extrabold">✕</span>
+                            </button>
+                        }
                     </div>
                 }
             </div>
+
+            <!-- Selector de Provincia + Buscador de Ciudad -->
+            <div class="bg-white p-3.5 rounded-2xl border border-gray-200 shadow-sm space-y-3">
+                <div>
+                    <label class="block text-[11px] font-extrabold uppercase tracking-wider text-gray-500 mb-1">
+                        1. Provincia
+                    </label>
+                    <select class="w-full p-2.5 rounded-xl border border-gray-200 bg-slate-50 text-xs font-bold text-gray-800 outline-none focus:border-amber-500"
+                            value="@provinciaSeleccionada"
+                            @onchange="CambiarProvincia">
+                        @foreach (var prov in ProvinciasDisponibles)
+                        {
+                            var totalProv = ContarCiudadesEnProvincia(prov);
+                            var selProv = ContarSeleccionadasEnProvincia(prov);
+                            <option value="@prov">
+                                @prov @(totalProv > 0 ? $"({totalProv} ciudades{(selProv > 0 ? $" · {selProv} elegidas" : "")})" : "(sin ciudades cargadas)")
+                            </option>
+                        }
+                        @if (TieneZonasSinProvincia)
+                        {
+                            <option value="@ClaveSinProvincia">Otras localidades previas</option>
+                        }
+                    </select>
+                </div>
+
+                <div>
+                    <div class="flex items-center justify-between mb-1">
+                        <label class="text-[11px] font-extrabold uppercase tracking-wider text-gray-500">
+                            2. Ciudades de @(provinciaSeleccionada == ClaveSinProvincia ? "Otras localidades" : provinciaSeleccionada)
+                        </label>
+
+                        @if (CiudadesDeProvinciaActual.Count > 0)
+                        {
+                            @if (TodasMarcadasEnProvinciaActual)
+                            {
+                                <button type="button"
+                                        @onclick="DesmarcarProvinciaActual"
+                                        class="text-[11px] font-bold text-gray-600 hover:underline">
+                                    Quitar todas
+                                </button>
+                            }
+                            else
+                            {
+                                <button type="button"
+                                        @onclick="MarcarTodaProvinciaActual"
+                                        class="text-[11px] font-bold text-amber-600 hover:underline">
+                                    + Toda la provincia (@CiudadesDeProvinciaActual.Count)
+                                </button>
+                            }
+                        }
+                    </div>
+
+                    <input type="text"
+                           @bind="busquedaCiudad"
+                           @bind:event="oninput"
+                           placeholder="Buscar ciudad o código postal..."
+                           class="w-full p-2.5 rounded-xl border border-gray-200 bg-slate-50 text-xs text-gray-800 outline-none focus:border-amber-500" />
+                </div>
+            </div>
+
+            <!-- Listado de ciudades de la provincia elegida -->
+            @if (CiudadesDeProvinciaActual.Count == 0)
+            {
+                <div class="bg-white p-5 rounded-2xl text-center border border-gray-200">
+                    <p class="text-xs font-bold text-gray-700">Esta provincia aún no tiene ciudades cargadas.</p>
+                    <p class="text-[11px] text-gray-500 mt-1">Probá eligiendo La Pampa u otra provincia habilitada.</p>
+                </div>
+            }
+            else if (CiudadesFiltradas.Count == 0)
+            {
+                <div class="bg-white p-5 rounded-2xl text-center border border-gray-200">
+                    <p class="text-xs font-bold text-gray-700">No encontramos ciudades con "@busquedaCiudad".</p>
+                </div>
+            }
+            else
+            {
+                <div class="space-y-2">
+                    @foreach (var ciudad in CiudadesFiltradas)
+                    {
+                        var marcada = seleccionadas.Contains(ciudad.IdZona);
+
+                        <div @onclick="() => AlternarZona(ciudad.IdZona)"
+                             class="p-3 rounded-2xl border cursor-pointer transition-all flex items-center justify-between gap-3 @(marcada ? "bg-amber-50 border-amber-500 shadow-sm" : "bg-white border-gray-200")">
+                            <div class="flex items-center gap-3 min-w-0">
+                                <div class="w-9 h-9 rounded-xl flex items-center justify-center text-base shrink-0 @(marcada ? "bg-amber-500 text-slate-950" : "bg-slate-100 text-slate-700")">
+                                    🏙️
+                                </div>
+                                <div class="min-w-0">
+                                    <h3 class="text-sm font-bold text-gray-900 truncate">@ciudad.Nombre</h3>
+                                    <span class="text-[11px] text-gray-500 block truncate">
+                                        @(string.IsNullOrWhiteSpace(ciudad.Provincia) ? "Localidad" : ciudad.Provincia)
+                                        @if (!string.IsNullOrWhiteSpace(ciudad.CodigoPostal))
+                                        {
+                                            <span> · CP @ciudad.CodigoPostal</span>
+                                        }
+                                    </span>
+                                </div>
+                            </div>
+
+                            <div class="w-6 h-6 rounded-full border-2 flex items-center justify-center text-xs font-extrabold shrink-0 @(marcada ? "bg-amber-500 border-amber-500 text-slate-950" : "border-gray-300 text-transparent")">
+                                ✓
+                            </div>
+                        </div>
+                    }
+                </div>
+            }
 
             @if (!string.IsNullOrEmpty(mensaje))
             {
@@ -68,12 +186,12 @@
                 </div>
             }
 
-            <div class="pb-6">
+            <div class="pb-6 pt-1">
                 <button type="button"
                         disabled="@guardando"
                         @onclick="GuardarZonas"
-                        class="w-full py-3 bg-slate-900 hover:bg-slate-800 active:scale-95 text-amber-400 font-extrabold rounded-xl text-xs shadow-sm transition-all disabled:opacity-50">
-                    @(guardando ? "Guardando..." : $"Guardar Zonas ({seleccionadas.Count} seleccionadas)")
+                        class="w-full py-3.5 bg-slate-900 hover:bg-slate-800 active:scale-95 text-amber-400 font-extrabold rounded-xl text-xs shadow-sm transition-all disabled:opacity-50">
+                    @(guardando ? "Guardando..." : $"Guardar Cobertura ({seleccionadas.Count} {(seleccionadas.Count == 1 ? "ciudad" : "ciudades")})")
                 </button>
             </div>
         }
@@ -81,17 +199,67 @@
 </div>
 
 @code {
+    private const string ClaveSinProvincia = "__SIN_PROVINCIA__";
+
+    private List<ProvinciaResponseDto> provincias = new();
     private List<ZonaResponseDto> zonas = new();
     private HashSet<int> seleccionadas = new();
+
+    private string provinciaSeleccionada = "La Pampa";
+    private string busquedaCiudad = string.Empty;
+
     private bool cargando = true;
     private bool guardando = false;
     private bool exito = false;
     private string? mensaje;
 
+    private List<string> ProvinciasDisponibles =>
+        provincias
+            .Select(p => p.Nombre)
+            .Union(zonas.Where(z => !string.IsNullOrWhiteSpace(z.Provincia)).Select(z => z.Provincia), StringComparer.OrdinalIgnoreCase)
+            .OrderBy(n => string.Equals(n, "La Pampa", StringComparison.OrdinalIgnoreCase) ? 0 : 1)
+            .ThenBy(n => ContarCiudadesEnProvincia(n) > 0 ? 0 : 1)
+            .ThenBy(n => n)
+            .ToList();
+
+    private bool TieneZonasSinProvincia =>
+        zonas.Any(z => string.IsNullOrWhiteSpace(z.Provincia));
+
+    private List<ZonaResponseDto> CiudadesDeProvinciaActual =>
+        provinciaSeleccionada == ClaveSinProvincia
+            ? zonas.Where(z => string.IsNullOrWhiteSpace(z.Provincia)).OrderBy(z => z.Nombre).ToList()
+            : zonas.Where(z => string.Equals(z.Provincia, provinciaSeleccionada, StringComparison.OrdinalIgnoreCase))
+                   .OrderBy(z => z.Nombre)
+                   .ToList();
+
+    private List<ZonaResponseDto> CiudadesFiltradas =>
+        string.IsNullOrWhiteSpace(busquedaCiudad)
+            ? CiudadesDeProvinciaActual
+            : CiudadesDeProvinciaActual
+                .Where(z =>
+                    z.Nombre.Contains(busquedaCiudad.Trim(), StringComparison.OrdinalIgnoreCase) ||
+                    (!string.IsNullOrWhiteSpace(z.CodigoPostal) && z.CodigoPostal.Contains(busquedaCiudad.Trim(), StringComparison.OrdinalIgnoreCase)))
+                .ToList();
+
+    private List<ZonaResponseDto> ZonasSeleccionadasDetalle =>
+        zonas
+            .Where(z => seleccionadas.Contains(z.IdZona))
+            .OrderBy(z => z.Provincia)
+            .ThenBy(z => z.Nombre)
+            .ToList();
+
+    private bool TodasMarcadasEnProvinciaActual =>
+        CiudadesDeProvinciaActual.Count > 0 &&
+        CiudadesDeProvinciaActual.All(c => seleccionadas.Contains(c.IdZona));
+
     protected override async Task OnInitializedAsync()
     {
         var idUsuario = await AuthService.ObtenerIdUsuarioAsync();
-        zonas = await ProfesionalService.ObtenerZonasAsync();
+        var tareaProvincias = ProfesionalService.ObtenerProvinciasAsync();
+        var tareaZonas = ProfesionalService.ObtenerZonasAsync();
+
+        provincias = await tareaProvincias;
+        zonas = await tareaZonas;
 
         if (idUsuario.HasValue)
         {
@@ -102,13 +270,66 @@
             }
         }
 
+        // Posicionar inicialmente en la provincia de su primera ciudad elegida, o en La Pampa
+        var primeraElegida = zonas.FirstOrDefault(z => seleccionadas.Contains(z.IdZona) && !string.IsNullOrWhiteSpace(z.Provincia));
+        if (primeraElegida != null)
+        {
+            provinciaSeleccionada = primeraElegida.Provincia;
+        }
+        else if (zonas.Any(z => string.Equals(z.Provincia, "La Pampa", StringComparison.OrdinalIgnoreCase)))
+        {
+            provinciaSeleccionada = "La Pampa";
+        }
+        else if (TieneZonasSinProvincia && !zonas.Any(z => !string.IsNullOrWhiteSpace(z.Provincia)))
+        {
+            provinciaSeleccionada = ClaveSinProvincia;
+        }
+
         cargando = false;
     }
+
+    private void CambiarProvincia(ChangeEventArgs e)
+    {
+        provinciaSeleccionada = e.Value?.ToString() ?? "La Pampa";
+        busquedaCiudad = string.Empty;
+    }
+
+    private int ContarCiudadesEnProvincia(string nombreProvincia) =>
+        zonas.Count(z => string.Equals(z.Provincia, nombreProvincia, StringComparison.OrdinalIgnoreCase));
+
+    private int ContarSeleccionadasEnProvincia(string nombreProvincia) =>
+        zonas.Count(z => string.Equals(z.Provincia, nombreProvincia, StringComparison.OrdinalIgnoreCase) && seleccionadas.Contains(z.IdZona));
 
     private void AlternarZona(int idZona)
     {
         if (!seleccionadas.Remove(idZona))
             seleccionadas.Add(idZona);
+    }
+
+    private void QuitarZona(int idZona)
+    {
+        seleccionadas.Remove(idZona);
+    }
+
+    private void LimpiarTodas()
+    {
+        seleccionadas.Clear();
+    }
+
+    private void MarcarTodaProvinciaActual()
+    {
+        foreach (var c in CiudadesDeProvinciaActual)
+        {
+            seleccionadas.Add(c.IdZona);
+        }
+    }
+
+    private void DesmarcarProvinciaActual()
+    {
+        foreach (var c in CiudadesDeProvinciaActual)
+        {
+            seleccionadas.Remove(c.IdZona);
+        }
     }
 
     private async Task GuardarZonas()
@@ -120,8 +341,7 @@
         guardando = false;
 
         mensaje = exito
-            ? "¡Tus zonas de cobertura fueron actualizadas!"
-            : "Error al guardar zonas. Asegurate de haber guardado primero tu Perfil Profesional.";
+            ? "¡Tus ciudades de cobertura fueron actualizadas!"
+            : "Error al guardar cobertura. Asegurate de haber guardado primero tu Perfil Profesional.";
     }
 }
-

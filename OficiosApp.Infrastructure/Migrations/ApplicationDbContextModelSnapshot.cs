@@ -321,6 +321,28 @@ namespace OficiosApp.Infrastructure.Migrations
                     b.ToTable("PROFESIONALES_ZONAS");
                 });
 
+            modelBuilder.Entity("OficiosApp.Domain.Entities.Provincia", b =>
+                {
+                    b.Property<int>("IdProvincia")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    b.Property<bool>("Activa")
+                        .HasColumnType("tinyint(1)");
+
+                    b.Property<string>("Nombre")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("varchar(100)");
+
+                    b.HasKey("IdProvincia");
+
+                    b.HasIndex("Nombre")
+                        .IsUnique();
+
+                    b.ToTable("PROVINCIAS");
+                });
+
             modelBuilder.Entity("OficiosApp.Domain.Entities.ReporteUsuario", b =>
                 {
                     b.Property<int>("IdReporte")
@@ -473,12 +495,18 @@ namespace OficiosApp.Infrastructure.Migrations
                         .HasMaxLength(10)
                         .HasColumnType("varchar(10)");
 
+                    b.Property<int?>("IdProvincia")
+                        .HasColumnType("int");
+
                     b.Property<string>("Nombre")
                         .IsRequired()
                         .HasMaxLength(100)
                         .HasColumnType("varchar(100)");
 
                     b.HasKey("IdZona");
+
+                    b.HasIndex("IdProvincia", "Nombre")
+                        .IsUnique();
 
                     b.ToTable("ZONAS");
                 });
@@ -697,6 +725,16 @@ namespace OficiosApp.Infrastructure.Migrations
                     b.Navigation("Rol");
                 });
 
+            modelBuilder.Entity("OficiosApp.Domain.Entities.Zona", b =>
+                {
+                    b.HasOne("OficiosApp.Domain.Entities.Provincia", "Provincia")
+                        .WithMany("Zonas")
+                        .HasForeignKey("IdProvincia")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.Navigation("Provincia");
+                });
+
             modelBuilder.Entity("OficiosApp.Domain.Entities.Categoria", b =>
                 {
                     b.Navigation("ProfesionalesCategorias");
@@ -721,6 +759,11 @@ namespace OficiosApp.Infrastructure.Migrations
                     b.Navigation("ProfesionalesCategorias");
 
                     b.Navigation("ProfesionalesZonas");
+                });
+
+            modelBuilder.Entity("OficiosApp.Domain.Entities.Provincia", b =>
+                {
+                    b.Navigation("Zonas");
                 });
 
             modelBuilder.Entity("OficiosApp.Domain.Entities.Rol", b =>

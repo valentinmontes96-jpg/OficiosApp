@@ -11,6 +11,7 @@ public interface IProfesionalMobileService
     Task<ProfesionalResponseDto?> ActualizarPerfilAsync(ActualizarProfesionalDto dto);
     Task<bool> AsignarCategoriasAsync(List<int> idsCategorias);
     Task<bool> AsignarZonasAsync(List<int> idsZonas);
+    Task<List<ProvinciaResponseDto>> ObtenerProvinciasAsync();
     Task<List<ZonaResponseDto>> ObtenerZonasAsync();
     Task<List<HorarioAtencionResponseDto>> ObtenerHorariosAsync(int idProfesional);
     Task<bool> SincronizarHorariosAsync(List<CrearOActualizarHorarioDto> horarios);

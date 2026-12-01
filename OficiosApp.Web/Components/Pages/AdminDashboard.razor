@@ -114,7 +114,7 @@
                 <MudItem xs="12" md="4">
                     <MudPaper Class="pa-6 stat-card rounded-xl" Elevation="0" Outlined="true">
                         <MudStack Row="true" Justify="Justify.SpaceBetween" AlignItems="AlignItems.Center" Class="mb-4">
-                            <MudText Typo="Typo.button" Style="color: #64748b; font-weight: 600;">Zonas</MudText>
+                            <MudText Typo="Typo.button" Style="color: #64748b; font-weight: 600;">Ciudades</MudText>
                             <MudIcon Icon="@Icons.Material.Rounded.LocationOn" Style="color: #475569;" Size="Size.Medium" />
                         </MudStack>
                         @if (cargando)
@@ -126,7 +126,7 @@
                         {
                             <MudText Typo="Typo.h3" Style="font-weight: 700; color: #f8fafc;">@totalZonas</MudText>
                             <MudText Typo="Typo.caption" Style="color: #64748b;">
-                                <strong style="color: var(--mud-palette-warning);">@zonasActivas</strong> habilitadas para filtro
+                                <strong style="color: var(--mud-palette-warning);">@zonasActivas</strong> habilitadas para cobertura
                             </MudText>
                         }
                     </MudPaper>
@@ -174,9 +174,9 @@
                         <div class="module-icon-wrapper mb-6">
                             <MudIcon Icon="@Icons.Material.Rounded.Map" Size="Size.Large" Style="color: #94a3b8;" />
                         </div>
-                        <MudText Typo="Typo.h5" Style="font-weight: 700; color: #f8fafc;" Class="mb-3">Zonas de Cobertura</MudText>
+                        <MudText Typo="Typo.h5" Style="font-weight: 700; color: #f8fafc;" Class="mb-3">Ciudades de Cobertura</MudText>
                         <MudText Typo="Typo.body2" Style="color: #94a3b8; line-height: 1.6;" Class="mb-6 flex-grow-1">
-                            Mantenimiento de barrios y localidades disponibles para que los profesionales configuren su alcance territorial.
+                            Ciudades agrupadas por provincia (La Pampa y más) que los profesionales eligen como su alcance territorial.
                         </MudText>
                         <MudStack Row="true" AlignItems="AlignItems.Center" Class="mt-auto action-link">
                             <MudText Typo="Typo.button" Style="font-weight: 600;">Entrar al módulo</MudText>

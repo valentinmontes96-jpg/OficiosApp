@@ -363,5 +363,6 @@ MigrationBackup/
 FodyWeavers.xsd
 
 appsettings.Development.json
-appsettings.Development.json
 OficiosApp.API/appsettings.Development.json
+appsettings.Production.json
+OficiosApp.API/appsettings.Production.json

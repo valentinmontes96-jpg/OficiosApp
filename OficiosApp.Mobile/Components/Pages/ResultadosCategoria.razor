@@ -6,6 +6,7 @@
 @using OficiosApp.Mobile.Services
 @inject IProfesionalMobileService ProfesionalService
 @inject ICategoriaService CategoriaService
+@inject IUbicacionService Ubicacion
 @inject NavigationManager Nav
 
 <div class="h-full flex flex-col bg-slate-50">
@@ -34,6 +35,8 @@
                    @bind:event="oninput"
                    placeholder="Buscar por nombre o especialidad..."
                    class="w-full p-2.5 rounded-xl border border-gray-200 text-xs outline-none focus:border-blue-500 bg-slate-50" />
+
+            <SelectorCiudad Zonas="zonas" @bind-Value="idZonaFiltro" />
 
             <div class="flex items-center justify-between pt-1">
                 <label class="flex items-center gap-2 text-xs font-semibold text-gray-700 cursor-pointer">
@@ -165,6 +168,13 @@
     private bool soloUrgencias = false;
     private bool cargando = true;
 
+    // Ciudad elegida por el cliente (se recuerda entre sesiones)
+    private int idZonaFiltro
+    {
+        get => Ubicacion.IdZonaSeleccionada;
+        set => Ubicacion.IdZonaSeleccionada = value;
+    }
+
     protected override async Task OnParametersSetAsync()
     {
         cargando = true;
@@ -175,6 +185,10 @@
         todosProfesionales = await tareaPros;
         categorias = await tareaCats;
         zonas = await tareaZonas;
+
+        // Si la ciudad guardada ya no existe o fue desactivada, se quita el filtro
+        if (idZonaFiltro != 0 && !zonas.Any(z => z.IdZona == idZonaFiltro))
+            idZonaFiltro = 0;
 
         categoriaActual = IdCategoria > 0
             ? categorias.FirstOrDefault(c => c.IdCategoria == IdCategoria)
@@ -192,6 +206,11 @@
             if (IdCategoria > 0)
             {
                 query = query.Where(p => p.IdsCategorias != null && p.IdsCategorias.Contains(IdCategoria));
+            }
+
+            if (idZonaFiltro != 0)
+            {
+                query = query.Where(p => p.IdsZonas != null && p.IdsZonas.Contains(idZonaFiltro));
             }
 
             if (soloUrgencias)
@@ -215,6 +234,7 @@
     {
         textoBusqueda = string.Empty;
         soloUrgencias = false;
+        idZonaFiltro = 0;
         if (IdCategoria > 0)
         {
             Nav.NavigateTo("/explorar");
@@ -225,6 +245,6 @@
         categorias.FirstOrDefault(c => c.IdCategoria == idCat)?.Nombre;
 
     private string? ObtenerNombreZona(int idZona) =>
-        zonas.FirstOrDefault(z => z.IdZona == idZona)?.Nombre;
+        zonas.FirstOrDefault(z => z.IdZona == idZona)?.NombreCompleto;
 }
 

@@ -217,15 +217,15 @@
                     </div>
                 </button>
 
-                <!-- Zonas de Cobertura -->
+                <!-- Ciudades de Cobertura -->
                 <button type="button"
                         @onclick='() => Nav.NavigateTo("/mis-zonas")'
                         class="bg-white p-3.5 rounded-xl shadow-sm border border-gray-200 hover:border-blue-300 active:scale-95 transition-all text-left flex flex-col justify-between min-h-[95px]">
                     <div class="text-2xl mb-1">📍</div>
                     <div>
-                        <span class="block text-sm font-bold text-gray-800 leading-tight">Mis Zonas</span>
+                        <span class="block text-sm font-bold text-gray-800 leading-tight">Mis Ciudades</span>
                         <span class="text-[11px] text-gray-500">
-                            @(perfil != null ? $"{perfil.IdsZonas.Count} zonas asignadas" : "Barrios y cobertura")
+                            @(perfil != null ? $"{perfil.IdsZonas.Count} {(perfil.IdsZonas.Count == 1 ? "ciudad activa" : "ciudades activas")}" : "Provincia y localidades")
                         </span>
                     </div>
                 </button>

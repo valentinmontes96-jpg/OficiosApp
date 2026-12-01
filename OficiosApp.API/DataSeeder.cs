@@ -2,6 +2,7 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using OficiosApp.Domain.Entities;
+using OficiosApp.Shared.Dtos.Zonas;
 
 namespace OficiosApp.Infrastructure.Data;
 
@@ -56,7 +57,10 @@ public static class DataSeeder
             await context.SaveChangesAsync();
         }
 
-        // 4. Sembrado Seguro de Administrador
+        // 4. Provincias y Ciudades (Zonas)
+        await SeedProvinciasYCiudadesAsync(context);
+
+        // 5. Sembrado Seguro de Administrador
         var adminEmail = config["AdminSeed:Email"];
         var adminPassword = config["AdminSeed:Password"];
 
@@ -79,6 +83,55 @@ public static class DataSeeder
                 };
 
                 await context.Usuarios.AddAsync(adminUser);
+                await context.SaveChangesAsync();
+            }
+        }
+    }
+
+    // ---------------------------------------------------------------------
+    // Provincias de Argentina y ciudades iniciales (La Pampa completa).
+    // Para sumar otra provincia: agregar sus ciudades a CiudadesPorProvincia.
+    // ---------------------------------------------------------------------
+    private static readonly Dictionary<string, string[]> CiudadesPorProvincia = new()
+    {
+        ["La Pampa"] = CatalogoArgentina.CiudadesLaPampa
+    };
+
+    private static async Task SeedProvinciasYCiudadesAsync(ApplicationDbContext context)
+    {
+        // Provincias (agrega solo las que faltan)
+        var existentes = await context.Provincias.Select(p => p.Nombre).ToListAsync();
+        var faltantes = CatalogoArgentina.Provincias
+            .Where(n => !existentes.Contains(n, StringComparer.OrdinalIgnoreCase))
+            .Select(n => new Provincia { Nombre = n, Activa = true })
+            .ToList();
+
+        if (faltantes.Count > 0)
+        {
+            await context.Provincias.AddRangeAsync(faltantes);
+            await context.SaveChangesAsync();
+        }
+
+        // Ciudades por provincia (agrega solo las que faltan)
+        foreach (var (nombreProvincia, ciudades) in CiudadesPorProvincia)
+        {
+            var provincia = await context.Provincias.FirstOrDefaultAsync(p => p.Nombre == nombreProvincia);
+            if (provincia == null)
+                continue;
+
+            var ciudadesExistentes = await context.Zonas
+                .Where(z => z.IdProvincia == provincia.IdProvincia)
+                .Select(z => z.Nombre)
+                .ToListAsync();
+
+            var nuevas = ciudades
+                .Where(c => !ciudadesExistentes.Contains(c, StringComparer.OrdinalIgnoreCase))
+                .Select(c => new Zona { Nombre = c, IdProvincia = provincia.IdProvincia, Activa = true })
+                .ToList();
+
+            if (nuevas.Count > 0)
+            {
+                await context.Zonas.AddRangeAsync(nuevas);
                 await context.SaveChangesAsync();
             }
         }
