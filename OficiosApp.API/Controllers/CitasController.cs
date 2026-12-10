@@ -82,7 +82,12 @@ public class CitasController : ControllerBase
 
         var resultado = await _citaService.ActualizarAsync(id, dto);
         if (!resultado.Success)
-            return NotFound(resultado);
+        {
+            if (resultado.ErrorMessage == "Cita no encontrada.")
+                return NotFound(resultado);
+
+            return BadRequest(resultado);
+        }
 
         return Ok(resultado);
     }

@@ -22,10 +22,11 @@ public class CitaService : ICitaService
     public async Task<BaseResponse<IEnumerable<CitaResponseDto>>> ObtenerTodasAsync()
     {
         var citas = await _unitOfWork.Citas.ObtenerTodosAsync();
+        var lista = await MapearListaADtoAsync(citas);
         return new BaseResponse<IEnumerable<CitaResponseDto>>
         {
             Success = true,
-            Data = citas.Select(MapearADto).ToList()
+            Data = lista
         };
     }
 
@@ -35,13 +36,15 @@ public class CitaService : ICitaService
         if (cita == null)
             return new BaseResponse<CitaResponseDto> { Success = false, ErrorMessage = "Cita no encontrada." };
 
-        return new BaseResponse<CitaResponseDto> { Success = true, Data = MapearADto(cita) };
+        var dto = (await MapearListaADtoAsync(new[] { cita })).First();
+        return new BaseResponse<CitaResponseDto> { Success = true, Data = dto };
     }
 
     public async Task<BaseResponse<IEnumerable<CitaResponseDto>>> ObtenerPorClienteAsync(int idUsuarioCliente)
     {
         var citas = await _unitOfWork.Citas.ObtenerTodosAsync();
-        var lista = citas.Where(c => c.IdUsuarioCliente == idUsuarioCliente).Select(MapearADto).ToList();
+        var filtradas = citas.Where(c => c.IdUsuarioCliente == idUsuarioCliente).ToList();
+        var lista = await MapearListaADtoAsync(filtradas);
 
         return new BaseResponse<IEnumerable<CitaResponseDto>> { Success = true, Data = lista };
     }
@@ -49,13 +52,49 @@ public class CitaService : ICitaService
     public async Task<BaseResponse<IEnumerable<CitaResponseDto>>> ObtenerPorProfesionalAsync(int idUsuarioProfesional)
     {
         var citas = await _unitOfWork.Citas.ObtenerTodosAsync();
-        var lista = citas.Where(c => c.IdUsuarioProfesional == idUsuarioProfesional).Select(MapearADto).ToList();
+        var filtradas = citas.Where(c => c.IdUsuarioProfesional == idUsuarioProfesional).ToList();
+        var lista = await MapearListaADtoAsync(filtradas);
 
         return new BaseResponse<IEnumerable<CitaResponseDto>> { Success = true, Data = lista };
     }
 
     public async Task<BaseResponse<CitaResponseDto>> CrearAsync(int idUsuarioCliente, CrearCitaDto dto, int idEstadoInicial = 1)
     {
+        if (idUsuarioCliente == dto.IdUsuarioProfesional)
+        {
+            return new BaseResponse<CitaResponseDto>
+            {
+                Success = false,
+                ErrorMessage = "No podés agendar una cita con vos mismo."
+            };
+        }
+
+        var errorHorario = await ValidarDisponibilidadHorarioAsync(dto.IdUsuarioProfesional, dto.FechaServicioPactada);
+        if (errorHorario != null)
+        {
+            return new BaseResponse<CitaResponseDto>
+            {
+                Success = false,
+                ErrorMessage = errorHorario
+            };
+        }
+
+        if (await _unitOfWork.Clientes.ObtenerPorIdAsync(idUsuarioCliente) == null)
+        {
+            await _unitOfWork.Clientes.AgregarAsync(new Cliente { IdUsuario = idUsuarioCliente });
+            await _unitOfWork.GuardarCambiosAsync();
+        }
+
+        if (await _unitOfWork.Profesionales.ObtenerPorIdAsync(dto.IdUsuarioProfesional) == null)
+        {
+            await _unitOfWork.Profesionales.AgregarAsync(new Profesional
+            {
+                IdUsuario = dto.IdUsuarioProfesional,
+                UltimaActualizacionDisponibilidad = DateTime.UtcNow
+            });
+            await _unitOfWork.GuardarCambiosAsync();
+        }
+
         var nuevaCita = new Cita
         {
             IdUsuarioCliente = idUsuarioCliente,
@@ -84,7 +123,8 @@ public class CitaService : ICitaService
 
         _logger.LogInformation("Cita {IdCita} creada. Historial inicial registrado con usuario {IdUsuario}", nuevaCita.IdCita, idUsuarioCliente);
 
-        return new BaseResponse<CitaResponseDto> { Success = true, Data = MapearADto(nuevaCita) };
+        var respuestaDto = (await MapearListaADtoAsync(new[] { nuevaCita })).First();
+        return new BaseResponse<CitaResponseDto> { Success = true, Data = respuestaDto };
     }
 
     public async Task<BaseResponse<CitaResponseDto>> ActualizarAsync(int idCita, ActualizarCitaDto dto)
@@ -94,6 +134,12 @@ public class CitaService : ICitaService
         {
             _logger.LogWarning("Intento de actualización sobre cita inexistente. ID: {IdCita}", idCita);
             return new BaseResponse<CitaResponseDto> { Success = false, ErrorMessage = "Cita no encontrada." };
+        }
+
+        var errorHorario = await ValidarDisponibilidadHorarioAsync(cita.IdUsuarioProfesional, dto.FechaServicioPactada, idCita);
+        if (errorHorario != null)
+        {
+            return new BaseResponse<CitaResponseDto> { Success = false, ErrorMessage = errorHorario };
         }
 
         cita.FechaServicioPactada = dto.FechaServicioPactada;
@@ -108,7 +154,8 @@ public class CitaService : ICitaService
 
         _logger.LogInformation("Cita con ID {IdCita} actualizada correctamente", idCita);
 
-        return new BaseResponse<CitaResponseDto> { Success = true, Data = MapearADto(cita) };
+        var respuestaDto = (await MapearListaADtoAsync(new[] { cita })).First();
+        return new BaseResponse<CitaResponseDto> { Success = true, Data = respuestaDto };
     }
 
     public async Task<BaseResponse<bool>> CambiarEstadoAsync(int idCita, int idUsuarioAccion, int nuevoIdEstado, string? observaciones = null)
@@ -150,20 +197,35 @@ public class CitaService : ICitaService
     public async Task<BaseResponse<IEnumerable<HistorialEstadoCitaResponseDto>>> ObtenerHistorialAsync(int idCita)
     {
         var historiales = await _unitOfWork.HistorialEstadosCita.ObtenerTodosAsync();
+        var usuariosPorId = (await _unitOfWork.Usuarios.ObtenerTodosAsync())
+            .ToDictionary(u => u.IdUsuario);
+        var estadosPorId = (await _unitOfWork.EstadosCita.ObtenerTodosAsync())
+            .ToDictionary(e => e.IdEstadoCita, e => e.Nombre);
 
         var lista = historiales
             .Where(h => h.IdCita == idCita)
             .OrderByDescending(h => h.FechaCambio)
-            .Select(h => new HistorialEstadoCitaResponseDto
+            .Select(h =>
             {
-                IdHistorial = h.IdHistorial,
-                IdCita = h.IdCita,
-                IdEstadoCita = h.IdEstadoCita,
-                NombreEstado = h.Estado?.Nombre ?? $"Estado #{h.IdEstadoCita}",
-                IdUsuarioAccion = h.IdUsuarioAccion,
-                NombreUsuarioAccion = $"{h.UsuarioAccion?.Nombre} {h.UsuarioAccion?.Apellido}".Trim(),
-                FechaCambio = h.FechaCambio,
-                Observaciones = h.Observaciones
+                usuariosPorId.TryGetValue(h.IdUsuarioAccion, out var usuarioAccion);
+                var nombreEstado = estadosPorId.TryGetValue(h.IdEstadoCita, out var estNombre)
+                    ? estNombre
+                    : ResolverNombreEstadoFallback(h.IdEstadoCita);
+
+                return new HistorialEstadoCitaResponseDto
+                {
+                    IdHistorial = h.IdHistorial,
+                    IdCita = h.IdCita,
+                    IdEstadoCita = h.IdEstadoCita,
+                    NombreEstado = nombreEstado,
+                    IdUsuarioAccion = h.IdUsuarioAccion,
+                    NombreUsuarioAccion = usuarioAccion != null
+                        ? $"{usuarioAccion.Nombre} {usuarioAccion.Apellido}".Trim()
+                        : string.Empty,
+                    EmailUsuarioAccion = usuarioAccion?.Email ?? string.Empty,
+                    FechaCambio = h.FechaCambio,
+                    Observaciones = h.Observaciones
+                };
             })
             .ToList();
 
@@ -174,16 +236,130 @@ public class CitaService : ICitaService
         };
     }
 
-    private static CitaResponseDto MapearADto(Cita c) => new()
+    private async Task<string?> ValidarDisponibilidadHorarioAsync(int idUsuarioProfesional, DateTime fechaPactada, int? idCitaExcluir = null)
     {
-        IdCita = c.IdCita,
-        IdUsuarioCliente = c.IdUsuarioCliente,
-        IdUsuarioProfesional = c.IdUsuarioProfesional,
-        IdEstadoCita = c.IdEstadoCita,
-        FechaSolicitud = c.FechaSolicitud,
-        FechaServicioPactada = c.FechaServicioPactada,
-        DescripcionProblema = c.DescripcionProblema,
-        DireccionServicio = c.DireccionServicio,
-        FechaRespuesta = c.FechaRespuesta
+        // Tolerancia frente a diferencia horaria del servidor (Argentina UTC-3)
+        if (fechaPactada < DateTime.UtcNow.AddHours(-3).AddMinutes(-5))
+        {
+            return "La fecha y hora elegidas ya pasaron. Seleccioná un horario futuro.";
+        }
+
+        var todosHorarios = await _unitOfWork.HorariosAtencion.ObtenerTodosAsync();
+        var horariosPro = todosHorarios
+            .Where(h => h.IdUsuarioProfesional == idUsuarioProfesional)
+            .OrderBy(h => h.DiaSemana)
+            .ThenBy(h => h.HoraApertura)
+            .ToList();
+
+        if (!horariosPro.Any())
+        {
+            return "El profesional aún no configuró sus días y horarios de atención.";
+        }
+
+        byte diaSolicitado = (byte)fechaPactada.DayOfWeek;
+        var franjasDelDia = horariosPro
+            .Where(h => h.DiaSemana == diaSolicitado)
+            .OrderBy(h => h.HoraApertura)
+            .ToList();
+
+        if (!franjasDelDia.Any())
+        {
+            var diasDisponibles = string.Join(", ", horariosPro
+                .Select(h => h.DiaSemana)
+                .Distinct()
+                .OrderBy(d => d == 0 ? 7 : d)
+                .Select(ObtenerNombreDia));
+
+            return $"El profesional no atiende los días {ObtenerNombreDia(diaSolicitado)}. Días de atención: {diasDisponibles}.";
+        }
+
+        var horaSolicitada = new TimeSpan(fechaPactada.Hour, fechaPactada.Minute, 0);
+        bool dentroDeFranja = franjasDelDia.Any(h => horaSolicitada >= h.HoraApertura && horaSolicitada <= h.HoraCierre);
+
+        if (!dentroDeFranja)
+        {
+            var textoFranjas = string.Join(" y ", franjasDelDia
+                .Select(h => $"{h.HoraApertura:hh\\:mm} a {h.HoraCierre:hh\\:mm} hs"));
+
+            return $"El horario elegido ({horaSolicitada:hh\\:mm} hs) no coincide con la disponibilidad del {ObtenerNombreDia(diaSolicitado)} ({textoFranjas}).";
+        }
+
+        var citasExistentes = await _unitOfWork.Citas.ObtenerTodosAsync();
+        bool turnoOcupado = citasExistentes.Any(c =>
+            c.IdUsuarioProfesional == idUsuarioProfesional &&
+            c.IdCita != idCitaExcluir &&
+            (c.IdEstadoCita == 1 || c.IdEstadoCita == 2) &&
+            c.FechaServicioPactada.Date == fechaPactada.Date &&
+            c.FechaServicioPactada.Hour == fechaPactada.Hour &&
+            c.FechaServicioPactada.Minute == fechaPactada.Minute);
+
+        if (turnoOcupado)
+        {
+            return "El profesional ya tiene otra cita agendada en esa misma fecha y horario.";
+        }
+
+        return null;
+    }
+
+    private static string ObtenerNombreDia(byte dia) => dia switch
+    {
+        0 => "Domingo",
+        1 => "Lunes",
+        2 => "Martes",
+        3 => "Miércoles",
+        4 => "Jueves",
+        5 => "Viernes",
+        6 => "Sábado",
+        _ => $"Día {dia}"
+    };
+
+    private async Task<List<CitaResponseDto>> MapearListaADtoAsync(IEnumerable<Cita> citas)
+    {
+        var listaCitas = citas.ToList();
+        if (listaCitas.Count == 0)
+            return new List<CitaResponseDto>();
+
+        var usuariosPorId = (await _unitOfWork.Usuarios.ObtenerTodosAsync())
+            .ToDictionary(u => u.IdUsuario);
+        var estadosPorId = (await _unitOfWork.EstadosCita.ObtenerTodosAsync())
+            .ToDictionary(e => e.IdEstadoCita, e => e.Nombre);
+
+        return listaCitas.Select(c =>
+        {
+            usuariosPorId.TryGetValue(c.IdUsuarioCliente, out var cliente);
+            usuariosPorId.TryGetValue(c.IdUsuarioProfesional, out var profesional);
+            var nombreEstado = estadosPorId.TryGetValue(c.IdEstadoCita, out var estNombre)
+                ? estNombre
+                : ResolverNombreEstadoFallback(c.IdEstadoCita);
+
+            return new CitaResponseDto
+            {
+                IdCita = c.IdCita,
+                IdUsuarioCliente = c.IdUsuarioCliente,
+                NombreCliente = cliente != null ? $"{cliente.Nombre} {cliente.Apellido}".Trim() : string.Empty,
+                EmailCliente = cliente?.Email ?? string.Empty,
+                TelefonoCliente = cliente?.Telefono ?? string.Empty,
+                IdUsuarioProfesional = c.IdUsuarioProfesional,
+                NombreProfesional = profesional != null ? $"{profesional.Nombre} {profesional.Apellido}".Trim() : string.Empty,
+                EmailProfesional = profesional?.Email ?? string.Empty,
+                TelefonoProfesional = profesional?.Telefono ?? string.Empty,
+                IdEstadoCita = c.IdEstadoCita,
+                NombreEstado = nombreEstado,
+                FechaSolicitud = c.FechaSolicitud,
+                FechaServicioPactada = c.FechaServicioPactada,
+                DescripcionProblema = c.DescripcionProblema,
+                DireccionServicio = c.DireccionServicio,
+                FechaRespuesta = c.FechaRespuesta
+            };
+        }).ToList();
+    }
+
+    private static string ResolverNombreEstadoFallback(int idEstado) => idEstado switch
+    {
+        1 => "Pendiente",
+        2 => "Confirmada",
+        3 => "Cancelada",
+        4 => "Completada",
+        _ => "Desconocido"
     };
 }

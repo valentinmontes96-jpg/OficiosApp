@@ -109,11 +109,24 @@
         mensaje = null;
 
         exito = await ProfesionalService.AsignarCategoriasAsync(seleccionadas.ToList());
+        if (exito)
+        {
+            var idUsuario = await AuthService.ObtenerIdUsuarioAsync();
+            if (idUsuario.HasValue)
+            {
+                var perfil = await ProfesionalService.ObtenerPerfilAsync(idUsuario.Value);
+                if (perfil?.IdsCategorias != null)
+                {
+                    seleccionadas = perfil.IdsCategorias.ToHashSet();
+                }
+            }
+        }
+
         guardando = false;
 
         mensaje = exito
-            ? "¡Tus categorías fueron actualizadas con éxito!"
-            : "Error al guardar tus categorías. Asegurate de haber guardado primero tu Perfil Profesional.";
+            ? "¡Tus categorías y oficios fueron guardados con éxito!"
+            : "No se pudieron guardar tus categorías. Verificá tu conexión e intentá nuevamente.";
     }
 }
 

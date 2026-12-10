@@ -2,10 +2,9 @@
 using OficiosApp.Application.Interfaces;
 using OficiosApp.Domain.Entities;
 using OficiosApp.Domain.Interfaces;
-using OficiosApp.Shared.Dtos;
-using OficiosApp.Shared.Dtos.Auth.Register.Request;
 using OficiosApp.Shared.Dtos.Auth;
 using OficiosApp.Shared.Dtos.Auth.Login.Request;
+using OficiosApp.Shared.Dtos.Auth.Register.Request;
 using OficiosApp.Shared.Dtos.Base;
 
 namespace OficiosApp.Application.Services;
@@ -56,6 +55,9 @@ public class AuthService : IAuthService
         await _unitOfWork.Usuarios.AgregarAsync(nuevoUsuario);
         await _unitOfWork.GuardarCambiosAsync();
 
+        // Crear automáticamente el perfil extendido 1:1 según el rol elegido
+        await AsegurarPerfilPorRolAsync(nuevoUsuario.IdUsuario, nuevoUsuario.IdRol);
+
         _logger.LogInformation("Usuario registrado exitosamente con ID {IdUsuario} y rol {IdRol}", nuevoUsuario.IdUsuario, nuevoUsuario.IdRol);
 
         var token = _tokenService.GenerarToken(nuevoUsuario);
@@ -100,6 +102,9 @@ public class AuthService : IAuthService
             };
         }
 
+        // Auto-reparación por si la cuenta fue creada antes de generar la fila en CLIENTES/PROFESIONALES
+        await AsegurarPerfilPorRolAsync(usuario.IdUsuario, usuario.IdRol);
+
         var token = _tokenService.GenerarToken(usuario);
 
         _logger.LogInformation("Inicio de sesión exitoso. Usuario ID: {IdUsuario}", usuario.IdUsuario);
@@ -117,5 +122,34 @@ public class AuthService : IAuthService
                 Token = token
             }
         };
+    }
+
+    private async Task AsegurarPerfilPorRolAsync(int idUsuario, int idRol)
+    {
+        if (idRol == 3)
+        {
+            var prof = await _unitOfWork.Profesionales.ObtenerPorIdAsync(idUsuario);
+            if (prof == null)
+            {
+                await _unitOfWork.Profesionales.AgregarAsync(new Profesional
+                {
+                    IdUsuario = idUsuario,
+                    UltimaActualizacionDisponibilidad = DateTime.UtcNow
+                });
+                await _unitOfWork.GuardarCambiosAsync();
+            }
+        }
+        else if (idRol == 2)
+        {
+            var cli = await _unitOfWork.Clientes.ObtenerPorIdAsync(idUsuario);
+            if (cli == null)
+            {
+                await _unitOfWork.Clientes.AgregarAsync(new Cliente
+                {
+                    IdUsuario = idUsuario
+                });
+                await _unitOfWork.GuardarCambiosAsync();
+            }
+        }
     }
 }

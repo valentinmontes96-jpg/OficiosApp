@@ -26,7 +26,8 @@ public class ClienteService : IClienteService
         if (cliente == null)
             return new BaseResponse<ClienteResponseDto> { Success = false, ErrorMessage = "Cliente no encontrado." };
 
-        return new BaseResponse<ClienteResponseDto> { Success = true, Data = MapearADto(cliente) };
+        var usuario = await _unitOfWork.Usuarios.ObtenerPorIdAsync(idUsuario);
+        return new BaseResponse<ClienteResponseDto> { Success = true, Data = MapearADto(cliente, usuario) };
     }
 
     public async Task<BaseResponse<ClienteResponseDto>> ActualizarPerfilAsync(int idUsuario, ActualizarClienteDto dto)
@@ -54,18 +55,20 @@ public class ClienteService : IClienteService
 
         await _unitOfWork.GuardarCambiosAsync();
 
-        return new BaseResponse<ClienteResponseDto> { Success = true, Data = MapearADto(cliente) };
+        var usuario = await _unitOfWork.Usuarios.ObtenerPorIdAsync(idUsuario);
+        return new BaseResponse<ClienteResponseDto> { Success = true, Data = MapearADto(cliente, usuario) };
     }
 
-    private static ClienteResponseDto MapearADto(Cliente c)
+    private static ClienteResponseDto MapearADto(Cliente c, Usuario? u)
     {
+        var usuario = u ?? c.Usuario;
         return new ClienteResponseDto
         {
             IdUsuario = c.IdUsuario,
-            Nombre = c.Usuario?.Nombre ?? string.Empty,
-            Apellido = c.Usuario?.Apellido ?? string.Empty,
-            Email = c.Usuario?.Email ?? string.Empty,
-            Telefono = c.Usuario?.Telefono ?? string.Empty,
+            Nombre = usuario?.Nombre ?? string.Empty,
+            Apellido = usuario?.Apellido ?? string.Empty,
+            Email = usuario?.Email ?? string.Empty,
+            Telefono = usuario?.Telefono ?? string.Empty,
             DireccionReferencia = c.DireccionReferencia
         };
     }

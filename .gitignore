@@ -362,7 +362,64 @@ MigrationBackup/
 # Fody - auto-generated XML schema
 FodyWeavers.xsd
 
-appsettings.Development.json
-OficiosApp.API/appsettings.Development.json
-appsettings.Production.json
-OficiosApp.API/appsettings.Production.json
+# =====================================================================
+# Reglas personalizadas del proyecto (OficiosApp)
+# Evita subir documentacion, informes, scripts SQL, secretos y basura
+# =====================================================================
+
+# Carpetas de documentacion, guias e informes de estudio
+[Dd]ocs/
+[Dd]ocumentacion/
+[Ii]nformes/
+
+# Archivos de documentos y presentaciones (excepto README.md en raiz)
+*.md
+!README.md
+*.pdf
+*.doc
+*.docx
+*.ppt
+*.pptx
+*.xls
+*.xlsx
+*.odt
+*.rtf
+
+# Scripts SQL sueltos y volcados/backups de base de datos
+*.sql
+*.dump
+*.bak
+*.sqlite
+*.sqlite3
+*.db
+
+# Configuraciones locales, secretos, credenciales y perfiles de publicacion
+**/appsettings.Development.json
+**/appsettings.Production.json
+**/appsettings.Staging.json
+**/appsettings.Local.json
+**/secrets.json
+**/Properties/PublishProfiles/
+.env
+.env.*
+
+# Paquetes compilados de Mobile (MAUI / Android / iOS / Windows)
+*.apk
+*.aab
+*.ipa
+*.msix
+*.cer
+.kotlin/
+
+# Editores, asistentes IA y archivos basura del sistema operativo
+.vscode/
+.idea/
+.gemini/
+.agent/
+.agents/
+.claude/
+.cursor/
+*.slnLaunch.user
+.DS_Store
+Thumbs.db
+Desktop.ini

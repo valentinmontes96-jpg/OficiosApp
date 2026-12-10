@@ -4,6 +4,7 @@
 @using OficiosApp.Mobile.Services
 @inject ICitaMobileService CitaService
 @inject IAuthService AuthService
+@inject IModoUsuarioService ModoUsuario
 @inject NavigationManager Nav
 
 <div class="h-full flex flex-col bg-slate-50">
@@ -34,7 +35,7 @@
             <input type="text"
                    @bind="filtroTexto"
                    @bind:event="oninput"
-                   placeholder="Buscar por dirección, descripción o #solicitud..."
+                   placeholder="Buscar por cliente, email, dirección o descripción..."
                    class="w-full p-2.5 rounded-xl border border-gray-200 text-xs outline-none focus:border-slate-700 bg-white shadow-sm" />
         </div>
 
@@ -84,12 +85,9 @@
                 {
                     <div class="bg-white p-4 rounded-2xl shadow-sm border border-gray-200 space-y-3">
                         <div class="flex items-center justify-between">
-                            <div class="flex items-center gap-2">
-                                <span class="text-xs font-extrabold text-slate-500">#@cita.IdCita</span>
-                                <span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold @ObtenerClaseBadgeEstado(cita.IdEstadoCita)">
-                                    @ObtenerNombreEstado(cita.IdEstadoCita)
-                                </span>
-                            </div>
+                            <span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold @ObtenerClaseBadgeEstado(cita.IdEstadoCita)">
+                                @(string.IsNullOrWhiteSpace(cita.NombreEstado) ? ObtenerNombreEstado(cita.IdEstadoCita) : cita.NombreEstado)
+                            </span>
                             <span class="text-xs text-gray-600 font-semibold">
                                 📅 @cita.FechaServicioPactada.ToString("dd/MM/yyyy HH:mm")
                             </span>
@@ -98,9 +96,23 @@
                         <div>
                             <h3 class="text-sm font-extrabold text-gray-900 leading-snug">@cita.DescripcionProblema</h3>
                             <p class="text-xs text-gray-600 mt-1">📍 <strong>Dirección:</strong> @cita.DireccionServicio</p>
-                            <p class="text-[11px] text-gray-400 mt-0.5">
-                                Cliente ID #@cita.IdUsuarioCliente · Solicitada el @cita.FechaSolicitud.ToString("dd/MM/yyyy HH:mm")
-                            </p>
+
+                            <div class="mt-2 p-2.5 rounded-xl bg-slate-50 border border-slate-100 space-y-0.5 text-xs">
+                                <p class="text-gray-800 font-bold">
+                                    👤 @(string.IsNullOrWhiteSpace(cita.NombreCliente) ? "Cliente registrado" : cita.NombreCliente)
+                                </p>
+                                @if (!string.IsNullOrWhiteSpace(cita.EmailCliente))
+                                {
+                                    <p class="text-gray-600 text-[11px]">✉️ @cita.EmailCliente</p>
+                                }
+                                @if (!string.IsNullOrWhiteSpace(cita.TelefonoCliente))
+                                {
+                                    <p class="text-gray-600 text-[11px]">📞 @cita.TelefonoCliente</p>
+                                }
+                                <p class="text-[10px] text-gray-400 pt-0.5">
+                                    Solicitada el @cita.FechaSolicitud.ToString("dd/MM/yyyy HH:mm")
+                                </p>
+                            </div>
                         </div>
 
                         @if (cita.IdEstadoCita == 1 || cita.IdEstadoCita == 2)
@@ -168,7 +180,15 @@
         <div class="fixed inset-0 bg-black/50 z-50 flex items-end sm:items-center justify-center p-3">
             <div class="bg-white w-full max-w-md rounded-2xl p-4 shadow-xl space-y-3 max-h-[80vh] overflow-y-auto">
                 <div class="flex items-center justify-between border-b border-gray-100 pb-2.5">
-                    <h3 class="text-sm font-extrabold text-gray-900">Historial de Solicitud #@citaSeleccionada.IdCita</h3>
+                    <div>
+                        <h3 class="text-sm font-extrabold text-gray-900">
+                            Historial de la Cita@(!string.IsNullOrWhiteSpace(citaSeleccionada.NombreCliente) ? $" — {citaSeleccionada.NombreCliente}" : "")
+                        </h3>
+                        @if (!string.IsNullOrWhiteSpace(citaSeleccionada.EmailCliente))
+                        {
+                            <span class="text-[11px] text-gray-500">@citaSeleccionada.EmailCliente</span>
+                        }
+                    </div>
                     <button type="button"
                             @onclick="CerrarModalHistorial"
                             class="p-1.5 text-gray-400 hover:text-gray-700 font-bold text-sm">
@@ -194,6 +214,12 @@
                                     <span>@h.NombreEstado</span>
                                     <span class="text-[10px] text-gray-400">@h.FechaCambio.ToString("dd/MM/yyyy HH:mm")</span>
                                 </div>
+                                @if (!string.IsNullOrWhiteSpace(h.NombreUsuarioAccion))
+                                {
+                                    <p class="text-[11px] text-slate-500 font-semibold">
+                                        Por @h.NombreUsuarioAccion @(!string.IsNullOrWhiteSpace(h.EmailUsuarioAccion) ? $"({h.EmailUsuarioAccion})" : "")
+                                    </p>
+                                }
                                 @if (!string.IsNullOrWhiteSpace(h.Observaciones))
                                 {
                                     <p class="text-gray-600 text-[11px] mt-0.5">@h.Observaciones</p>
@@ -235,7 +261,8 @@
             {
                 var f = filtroTexto.Trim();
                 query = query.Where(c =>
-                    c.IdCita.ToString().Contains(f) ||
+                    (!string.IsNullOrWhiteSpace(c.NombreCliente) && c.NombreCliente.Contains(f, StringComparison.OrdinalIgnoreCase)) ||
+                    (!string.IsNullOrWhiteSpace(c.EmailCliente) && c.EmailCliente.Contains(f, StringComparison.OrdinalIgnoreCase)) ||
                     c.DescripcionProblema.Contains(f, StringComparison.OrdinalIgnoreCase) ||
                     c.DireccionServicio.Contains(f, StringComparison.OrdinalIgnoreCase));
             }
@@ -253,6 +280,7 @@
             return;
         }
 
+        ModoUsuario.ActivarModoProfesional();
         await CargarSolicitudesAsync();
     }
 

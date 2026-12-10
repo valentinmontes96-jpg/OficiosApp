@@ -7,6 +7,7 @@
 @inject ICitaMobileService CitaService
 @inject IProfesionalMobileService ProfesionalService
 @inject IAuthService AuthService
+@inject IModoUsuarioService ModoUsuario
 @inject NavigationManager Nav
 
 <div class="h-full flex flex-col bg-slate-50">
@@ -19,8 +20,10 @@
                 ←
             </button>
             <div>
-                <h1 class="text-base font-extrabold leading-tight">Mis Citas</h1>
-                <p class="text-[11px] text-blue-100">Seguimiento de tus turnos y contrataciones</p>
+                <h1 class="text-base font-extrabold leading-tight">@(esProfesional ? "Mis Contrataciones" : "Mis Citas")</h1>
+                <p class="text-[11px] text-blue-100">
+                    @(esProfesional ? "Servicios que contrataste como cliente" : "Seguimiento de tus turnos y contrataciones")
+                </p>
             </div>
         </div>
 
@@ -32,6 +35,18 @@
     </header>
 
     <main class="p-4 flex-1 overflow-y-auto space-y-4">
+        @if (esProfesional)
+        {
+            <div class="bg-slate-900 text-white px-3.5 py-2.5 rounded-2xl shadow-sm flex items-center justify-between gap-2">
+                <span class="text-[11px] text-slate-200 font-medium">¿Buscás los trabajos que te pidieron tus clientes?</span>
+                <button type="button"
+                        @onclick="IrAMisSolicitudesRecibidas"
+                        class="px-2.5 py-1.5 bg-amber-500 text-slate-950 font-extrabold rounded-xl text-[11px] shrink-0">
+                    Ver Solicitudes →
+                </button>
+            </div>
+        }
+
         <!-- Control de segmentos -->
         <div class="grid grid-cols-2 bg-gray-200/80 p-1 rounded-xl">
             <button type="button"
@@ -75,13 +90,13 @@
             <div class="space-y-3 pb-6">
                 @foreach (var cita in CitasMostradas)
                 {
-                    var nombrePro = ObtenerNombreProfesional(cita.IdUsuarioProfesional);
+                    var nombrePro = ResolverNombreProfesional(cita);
                     var tarifaPro = ObtenerTarifaProfesional(cita.IdUsuarioProfesional);
 
                     <div class="bg-white p-4 rounded-2xl shadow-sm border border-gray-200 space-y-3">
                         <div class="flex items-center justify-between">
                             <span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold @ObtenerClaseBadgeEstado(cita.IdEstadoCita)">
-                                @ObtenerNombreEstado(cita.IdEstadoCita)
+                                @(string.IsNullOrWhiteSpace(cita.NombreEstado) ? ObtenerNombreEstado(cita.IdEstadoCita) : cita.NombreEstado)
                             </span>
                             <span class="text-xs text-gray-500 font-semibold">
                                 📅 @cita.FechaServicioPactada.ToString("dd/MM/yyyy HH:mm")
@@ -93,6 +108,14 @@
                             <p class="text-xs text-gray-600 mt-1">
                                 👷 Profesional: <strong class="text-gray-800">@nombrePro</strong>
                             </p>
+                            @if (!string.IsNullOrWhiteSpace(cita.EmailProfesional) || !string.IsNullOrWhiteSpace(cita.TelefonoProfesional))
+                            {
+                                <p class="text-[11px] text-gray-500 mt-0.5">
+                                    @(!string.IsNullOrWhiteSpace(cita.TelefonoProfesional) ? $"📞 {cita.TelefonoProfesional}" : "")
+                                    @(!string.IsNullOrWhiteSpace(cita.TelefonoProfesional) && !string.IsNullOrWhiteSpace(cita.EmailProfesional) ? " · " : "")
+                                    @(!string.IsNullOrWhiteSpace(cita.EmailProfesional) ? $"✉️ {cita.EmailProfesional}" : "")
+                                </p>
+                            }
                             <p class="text-xs text-gray-500 mt-0.5">
                                 📍 Dirección: @cita.DireccionServicio
                             </p>
@@ -100,7 +123,7 @@
 
                         <div class="pt-2.5 border-t border-gray-100 flex items-center justify-between gap-2">
                             <span class="text-[11px] text-gray-500 font-medium">
-                                @(tarifaPro.HasValue ? $"Tarifa base: ${tarifaPro.Value:N0}" : $"Solicitud #{cita.IdCita}")
+                                @(tarifaPro.HasValue ? $"Tarifa base: ${tarifaPro.Value:N0}" : "Tarifa a convenir")
                             </span>
 
                             <div class="flex items-center gap-2">
@@ -134,7 +157,7 @@
             <div class="bg-white w-full max-w-md rounded-2xl p-4 shadow-xl space-y-3 max-h-[80vh] overflow-y-auto">
                 <div class="flex items-center justify-between border-b border-gray-100 pb-2.5">
                     <div>
-                        <h3 class="text-sm font-extrabold text-gray-900">Detalle de Cita #@citaSeleccionada.IdCita</h3>
+                        <h3 class="text-sm font-extrabold text-gray-900">Detalle de la Cita</h3>
                         <span class="text-[11px] text-gray-500">Solicitada el @citaSeleccionada.FechaSolicitud.ToString("dd/MM/yyyy HH:mm")</span>
                     </div>
                     <button type="button"
@@ -145,7 +168,15 @@
                 </div>
 
                 <div class="bg-slate-50 p-3 rounded-xl space-y-1 text-xs">
-                    <p><strong>Profesional:</strong> @ObtenerNombreProfesional(citaSeleccionada.IdUsuarioProfesional)</p>
+                    <p><strong>Profesional:</strong> @ResolverNombreProfesional(citaSeleccionada)</p>
+                    @if (!string.IsNullOrWhiteSpace(citaSeleccionada.EmailProfesional))
+                    {
+                        <p><strong>Email:</strong> @citaSeleccionada.EmailProfesional</p>
+                    }
+                    @if (!string.IsNullOrWhiteSpace(citaSeleccionada.TelefonoProfesional))
+                    {
+                        <p><strong>Teléfono:</strong> @citaSeleccionada.TelefonoProfesional</p>
+                    }
                     <p><strong>Fecha pactada:</strong> @citaSeleccionada.FechaServicioPactada.ToString("dd/MM/yyyy HH:mm") hs</p>
                     <p><strong>Dirección:</strong> @citaSeleccionada.DireccionServicio</p>
                     <p><strong>Trabajo:</strong> @citaSeleccionada.DescripcionProblema</p>
@@ -171,6 +202,12 @@
                                         <span>@h.NombreEstado</span>
                                         <span class="text-[10px] text-gray-400">@h.FechaCambio.ToString("dd/MM HH:mm")</span>
                                     </div>
+                                    @if (!string.IsNullOrWhiteSpace(h.NombreUsuarioAccion))
+                                    {
+                                        <p class="text-[11px] text-slate-500 font-semibold">
+                                            Por @h.NombreUsuarioAccion @(!string.IsNullOrWhiteSpace(h.EmailUsuarioAccion) ? $"({h.EmailUsuarioAccion})" : "")
+                                        </p>
+                                    }
                                     @if (!string.IsNullOrWhiteSpace(h.Observaciones))
                                     {
                                         <p class="text-gray-600 text-[11px] mt-0.5">@h.Observaciones</p>
@@ -195,6 +232,7 @@
     private List<CitaResponseDto> citas = new();
     private List<ProfesionalResponseDto> profesionales = new();
     private string pestanaActiva = "encurso";
+    private bool esProfesional = false;
     private bool cargando = true;
     private bool procesando = false;
 
@@ -214,13 +252,19 @@
     protected override async Task OnInitializedAsync()
     {
         var idRol = await AuthService.ObtenerIdRolAsync();
-        if (idRol == 3)
+        esProfesional = idRol == 3;
+        if (esProfesional)
         {
-            Nav.NavigateTo("/solicitudes-profesional", replace: true);
-            return;
+            ModoUsuario.ActivarModoCliente();
         }
 
         await CargarDatosAsync();
+    }
+
+    private void IrAMisSolicitudesRecibidas()
+    {
+        ModoUsuario.ActivarModoProfesional();
+        Nav.NavigateTo("/solicitudes-profesional");
     }
 
     private async Task CargarDatosAsync()
@@ -259,10 +303,13 @@
         historialCita.Clear();
     }
 
-    private string ObtenerNombreProfesional(int idProfesional)
+    private string ResolverNombreProfesional(CitaResponseDto cita)
     {
-        var pro = profesionales.FirstOrDefault(p => p.IdUsuario == idProfesional);
-        return pro != null ? $"{pro.Nombre} {pro.Apellido}".Trim() : $"Profesional #{idProfesional}";
+        if (!string.IsNullOrWhiteSpace(cita.NombreProfesional))
+            return cita.NombreProfesional;
+
+        var pro = profesionales.FirstOrDefault(p => p.IdUsuario == cita.IdUsuarioProfesional);
+        return pro != null ? $"{pro.Nombre} {pro.Apellido}".Trim() : "Profesional asignado";
     }
 
     private decimal? ObtenerTarifaProfesional(int idProfesional) =>

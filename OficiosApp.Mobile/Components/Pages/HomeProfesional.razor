@@ -5,6 +5,7 @@
 @inject IAuthService AuthService
 @inject IProfesionalMobileService ProfesionalService
 @inject ICitaMobileService CitaService
+@inject IModoUsuarioService ModoUsuario
 @inject NavigationManager Nav
 
 <div class="h-full flex flex-col bg-gray-100">
@@ -147,6 +148,21 @@
                                 @cita.DescripcionProblema
                             </p>
 
+                            @if (!string.IsNullOrWhiteSpace(cita.NombreCliente))
+                            {
+                                <div class="text-xs text-gray-700 bg-slate-50 px-2.5 py-1.5 rounded-lg border border-slate-100 space-y-0.5">
+                                    <p class="font-bold">👤 @cita.NombreCliente</p>
+                                    @if (!string.IsNullOrWhiteSpace(cita.EmailCliente) || !string.IsNullOrWhiteSpace(cita.TelefonoCliente))
+                                    {
+                                        <p class="text-[11px] text-gray-500">
+                                            @(!string.IsNullOrWhiteSpace(cita.TelefonoCliente) ? $"📞 {cita.TelefonoCliente}" : "")
+                                            @(!string.IsNullOrWhiteSpace(cita.TelefonoCliente) && !string.IsNullOrWhiteSpace(cita.EmailCliente) ? " · " : "")
+                                            @(!string.IsNullOrWhiteSpace(cita.EmailCliente) ? $"✉️ {cita.EmailCliente}" : "")
+                                        </p>
+                                    }
+                                </div>
+                            }
+
                             <p class="text-xs text-gray-600 flex items-center gap-1">
                                 <span>📍</span>
                                 <span>@cita.DireccionServicio</span>
@@ -186,7 +202,32 @@
             }
         </div>
 
-        <!-- 4. Accesos a Configuración Profesional -->
+        <!-- 4. Contratar Servicios como Cliente -->
+        <div class="bg-gradient-to-r from-blue-600 to-indigo-600 text-white p-4 rounded-2xl shadow-sm space-y-3">
+            <div class="flex items-start justify-between gap-3">
+                <div>
+                    <span class="text-[10px] uppercase tracking-wider bg-white/20 px-2 py-0.5 rounded-full font-extrabold">Modo Cliente</span>
+                    <h2 class="font-extrabold text-sm mt-1.5">🛒 ¿Necesitás contratar un servicio?</h2>
+                    <p class="text-xs text-blue-100 mt-0.5 leading-snug">
+                        Podés buscar otros profesionales, pedir presupuestos y agendar citas con tu misma cuenta.
+                    </p>
+                </div>
+            </div>
+            <div class="grid grid-cols-2 gap-2">
+                <button type="button"
+                        @onclick="IrABuscarServicios"
+                        class="py-2.5 bg-white text-blue-700 font-extrabold rounded-xl text-xs shadow-sm active:scale-95 transition-all">
+                    🔍 Buscar Oficios
+                </button>
+                <button type="button"
+                        @onclick="IrAMisContrataciones"
+                        class="py-2.5 bg-blue-800/60 hover:bg-blue-800/80 text-white border border-white/25 font-bold rounded-xl text-xs active:scale-95 transition-all">
+                    📅 Mis Contrataciones
+                </button>
+            </div>
+        </div>
+
+        <!-- 5. Accesos a Configuración Profesional -->
         <div class="pb-6">
             <h2 class="font-bold text-gray-800 text-base mb-3">Configuración Profesional</h2>
 
@@ -286,10 +327,23 @@
             return;
         }
 
+        ModoUsuario.ActivarModoProfesional();
         nombreUsuario = await AuthService.ObtenerNombreUsuarioAsync();
         idUsuario = await AuthService.ObtenerIdUsuarioAsync();
 
         await CargarDatosAsync();
+    }
+
+    private void IrABuscarServicios()
+    {
+        ModoUsuario.ActivarModoCliente();
+        Nav.NavigateTo("/home-cliente");
+    }
+
+    private void IrAMisContrataciones()
+    {
+        ModoUsuario.ActivarModoCliente();
+        Nav.NavigateTo("/citas");
     }
 
     private async Task CargarDatosAsync()
@@ -359,6 +413,7 @@
 
     private async Task CerrarSesion()
     {
+        ModoUsuario.ActivarModoProfesional();
         await AuthService.LogoutAsync();
         Nav.NavigateTo("/", replace: true);
     }

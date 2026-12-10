@@ -8,6 +8,7 @@
 @inject IProfesionalMobileService ProfesionalService
 @inject ICategoriaService CategoriaService
 @inject ICitaMobileService CitaService
+@inject IAuthService AuthService
 @inject NavigationManager Nav
 
 <div class="h-full flex flex-col bg-slate-50">
@@ -127,51 +128,99 @@
                         </div>
                     </div>
                 }
+                else
+                {
+                    <div class="p-3 rounded-xl bg-amber-50 border border-amber-200 text-xs text-amber-800 font-semibold">
+                        ⚠️ Este profesional aún no configuró sus días y horarios de atención.
+                    </div>
+                }
             </div>
 
             <!-- Formulario para Agendar Cita / Solicitar Servicio -->
-            <div class="bg-white p-4 rounded-2xl shadow-sm border border-gray-200 space-y-3 pb-6">
-                <h3 class="text-sm font-extrabold text-gray-900">
-                    📅 Solicitar Cita con @profesional.Nombre
-                </h3>
-
-                <div>
-                    <label class="block text-xs font-semibold text-gray-600 mb-1">Fecha y hora deseada</label>
-                    <input type="datetime-local"
-                           @bind="fechaPactada"
-                           class="w-full p-2.5 rounded-xl border border-gray-300 text-xs outline-none focus:border-blue-500 bg-white" />
-                </div>
-
-                <div>
-                    <label class="block text-xs font-semibold text-gray-600 mb-1">Dirección del servicio</label>
-                    <input type="text"
-                           @bind="direccionServicio"
-                           placeholder="Ej: Av. San Martín 450, Piso 2"
-                           class="w-full p-2.5 rounded-xl border border-gray-300 text-xs outline-none focus:border-blue-500 bg-white" />
-                </div>
-
-                <div>
-                    <label class="block text-xs font-semibold text-gray-600 mb-1">Descripción del problema o trabajo</label>
-                    <textarea rows="3"
-                              @bind="descripcionProblema"
-                              placeholder="Describí brevemente qué necesitás reparar o instalar..."
-                              class="w-full p-2.5 rounded-xl border border-gray-300 text-xs outline-none focus:border-blue-500 bg-white"></textarea>
-                </div>
-
-                @if (!string.IsNullOrEmpty(mensajeFeedback))
-                {
-                    <div class="p-3 rounded-xl text-xs font-semibold @(exitoEnvio ? "bg-emerald-50 text-emerald-700 border border-emerald-200" : "bg-red-50 text-red-600 border border-red-200")">
-                        @mensajeFeedback
+            @if (EsMiPropioPerfil)
+            {
+                <div class="bg-slate-900 text-white p-4 rounded-2xl shadow-sm space-y-2.5 pb-5">
+                    <h3 class="text-sm font-extrabold text-amber-400">🧰 Este es tu perfil público</h3>
+                    <p class="text-xs text-slate-300 leading-relaxed">
+                        Así es como otros usuarios ven tu ficha antes de solicitarte un turno. No podés agendar una cita con vos mismo.
+                    </p>
+                    <div class="grid grid-cols-2 gap-2 pt-1">
+                        <button type="button"
+                                @onclick='() => Nav.NavigateTo("/perfil-profesional")'
+                                class="py-2.5 bg-white/10 hover:bg-white/20 text-white rounded-xl text-xs font-bold">
+                            Editar Perfil
+                        </button>
+                        <button type="button"
+                                @onclick='() => Nav.NavigateTo("/mis-horarios")'
+                                class="py-2.5 bg-amber-500 text-slate-950 rounded-xl text-xs font-extrabold">
+                            Mis Horarios
+                        </button>
                     </div>
-                }
+                </div>
+            }
+            else
+            {
+                <div class="bg-white p-4 rounded-2xl shadow-sm border border-gray-200 space-y-3 pb-6">
+                    <h3 class="text-sm font-extrabold text-gray-900">
+                        📅 Solicitar Cita con @profesional.Nombre
+                    </h3>
 
-                <button type="button"
-                        disabled="@enviando"
-                        @onclick="ConfirmarSolicitudCita"
-                        class="w-full py-3 bg-blue-600 hover:bg-blue-700 active:scale-95 text-white font-extrabold rounded-xl text-xs shadow-sm transition-all disabled:opacity-50">
-                    @(enviando ? "Enviando solicitud..." : "Confirmar Solicitud de Cita")
-                </button>
-            </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-gray-600 mb-1">Fecha y hora deseada</label>
+                        <input type="datetime-local"
+                               @bind="fechaPactada"
+                               @bind:event="oninput"
+                               min="@DateTime.Now.ToString("yyyy-MM-ddTHH:mm")"
+                               disabled="@(!horarios.Any())"
+                               class="w-full p-2.5 rounded-xl border @(ErrorHorarioSeleccionado == null ? "border-gray-300 focus:border-blue-500" : "border-red-400 focus:border-red-500") text-xs outline-none bg-white disabled:bg-gray-100" />
+
+                        @if (ErrorHorarioSeleccionado != null)
+                        {
+                            <p class="mt-1.5 text-[11px] font-semibold text-red-600 bg-red-50 border border-red-200 rounded-lg px-2.5 py-1.5">
+                                ✕ @ErrorHorarioSeleccionado
+                            </p>
+                        }
+                        else if (horarios.Any())
+                        {
+                            <p class="mt-1.5 text-[11px] font-semibold text-emerald-700 bg-emerald-50 border border-emerald-200 rounded-lg px-2.5 py-1.5">
+                                ✓ Día y horario disponibles (@NombreDia((byte)fechaPactada.DayOfWeek), @fechaPactada.ToString("HH:mm") hs)
+                            </p>
+                        }
+                    </div>
+
+                    <div>
+                        <label class="block text-xs font-semibold text-gray-600 mb-1">Dirección del servicio</label>
+                        <input type="text"
+                               @bind="direccionServicio"
+                               disabled="@(!horarios.Any())"
+                               placeholder="Ej: Av. San Martín 450, Piso 2"
+                               class="w-full p-2.5 rounded-xl border border-gray-300 text-xs outline-none focus:border-blue-500 bg-white disabled:bg-gray-100" />
+                    </div>
+
+                    <div>
+                        <label class="block text-xs font-semibold text-gray-600 mb-1">Descripción del problema o trabajo</label>
+                        <textarea rows="3"
+                                  @bind="descripcionProblema"
+                                  disabled="@(!horarios.Any())"
+                                  placeholder="Describí brevemente qué necesitás reparar o instalar..."
+                                  class="w-full p-2.5 rounded-xl border border-gray-300 text-xs outline-none focus:border-blue-500 bg-white disabled:bg-gray-100"></textarea>
+                    </div>
+
+                    @if (!string.IsNullOrEmpty(mensajeFeedback))
+                    {
+                        <div class="p-3 rounded-xl text-xs font-semibold @(exitoEnvio ? "bg-emerald-50 text-emerald-700 border border-emerald-200" : "bg-red-50 text-red-600 border border-red-200")">
+                            @mensajeFeedback
+                        </div>
+                    }
+
+                    <button type="button"
+                            disabled="@(enviando || ErrorHorarioSeleccionado != null)"
+                            @onclick="ConfirmarSolicitudCita"
+                            class="w-full py-3 bg-blue-600 hover:bg-blue-700 active:scale-95 text-white font-extrabold rounded-xl text-xs shadow-sm transition-all disabled:opacity-50 disabled:cursor-not-allowed">
+                        @(enviando ? "Enviando solicitud..." : "Confirmar Solicitud de Cita")
+                    </button>
+                </div>
+            }
         }
     </main>
 </div>
@@ -187,11 +236,16 @@
     private DateTime fechaPactada = DateTime.Now.AddDays(1).Date.AddHours(10);
     private string direccionServicio = string.Empty;
     private string descripcionProblema = string.Empty;
+    private int? idUsuarioActual;
 
     private bool cargando = true;
     private bool enviando = false;
     private bool exitoEnvio = false;
     private string? mensajeFeedback;
+
+    private bool EsMiPropioPerfil => idUsuarioActual.HasValue && idUsuarioActual.Value == IdProfesional;
+
+    private string? ErrorHorarioSeleccionado => ValidarFechaYHorario(fechaPactada);
 
     private List<string> NombresCategorias =>
         profesional?.IdsCategorias
@@ -210,6 +264,8 @@
     protected override async Task OnParametersSetAsync()
     {
         cargando = true;
+        idUsuarioActual = await AuthService.ObtenerIdUsuarioAsync();
+
         var tareaPro = ProfesionalService.ObtenerPerfilAsync(IdProfesional);
         var tareaCats = CategoriaService.ObtenerCategoriasAsync();
         var tareaZonas = ProfesionalService.ObtenerZonasAsync();
@@ -219,12 +275,109 @@
         categorias = await tareaCats;
         zonas = await tareaZonas;
         horarios = await tareaHorarios;
+
+        if (horarios.Any())
+        {
+            fechaPactada = CalcularProximoTurnoValido();
+        }
+
         cargando = false;
+    }
+
+    private DateTime CalcularProximoTurnoValido()
+    {
+        var inicioBusqueda = DateTime.Now.AddHours(1);
+        for (int offsetDias = 0; offsetDias <= 7; offsetDias++)
+        {
+            var fechaCandidata = DateTime.Today.AddDays(offsetDias);
+            byte dia = (byte)fechaCandidata.DayOfWeek;
+            var franjas = horarios
+                .Where(h => h.DiaSemana == dia)
+                .OrderBy(h => h.HoraApertura)
+                .ToList();
+
+            foreach (var franja in franjas)
+            {
+                var apertura = fechaCandidata.Add(franja.HoraApertura);
+                var cierre = fechaCandidata.Add(franja.HoraCierre);
+
+                if (apertura >= inicioBusqueda)
+                    return apertura;
+
+                // Si es hoy y todavía estamos dentro de la franja, proponemos la próxima hora en punto
+                var siguienteHora = new DateTime(
+                    inicioBusqueda.Year,
+                    inicioBusqueda.Month,
+                    inicioBusqueda.Day,
+                    inicioBusqueda.Hour,
+                    0,
+                    0);
+                if (inicioBusqueda.Minute > 0)
+                    siguienteHora = siguienteHora.AddHours(1);
+
+                if (fechaCandidata == DateTime.Today && siguienteHora >= apertura && siguienteHora <= cierre)
+                    return siguienteHora;
+            }
+        }
+
+        return DateTime.Now.AddDays(1).Date.AddHours(9);
+    }
+
+    private string? ValidarFechaYHorario(DateTime fecha)
+    {
+        if (!horarios.Any())
+        {
+            return "No se pueden agendar citas porque el profesional aún no definió sus horarios de atención.";
+        }
+
+        if (fecha < DateTime.Now.AddMinutes(-1))
+        {
+            return "La fecha y hora seleccionadas ya pasaron. Elegí un horario futuro.";
+        }
+
+        byte dia = (byte)fecha.DayOfWeek;
+        var franjasDia = horarios
+            .Where(h => h.DiaSemana == dia)
+            .OrderBy(h => h.HoraApertura)
+            .ToList();
+
+        if (!franjasDia.Any())
+        {
+            var diasAtencion = string.Join(", ", horarios
+                .Select(h => h.DiaSemana)
+                .Distinct()
+                .OrderBy(d => d == 0 ? 7 : d)
+                .Select(NombreDia));
+
+            return $"El profesional no atiende los días {NombreDia(dia)}. Días disponibles: {diasAtencion}.";
+        }
+
+        var hora = new TimeSpan(fecha.Hour, fecha.Minute, 0);
+        bool dentroDeFranja = franjasDia.Any(h => hora >= h.HoraApertura && hora <= h.HoraCierre);
+
+        if (!dentroDeFranja)
+        {
+            var textoFranjas = string.Join(" y ", franjasDia
+                .Select(h => $"{h.HoraApertura:hh\\:mm} a {h.HoraCierre:hh\\:mm} hs"));
+
+            return $"El horario {hora:hh\\:mm} hs está fuera de la franja del {NombreDia(dia)} ({textoFranjas}).";
+        }
+
+        return null;
     }
 
     private async Task ConfirmarSolicitudCita()
     {
         mensajeFeedback = null;
+
+        var errorHorario = ValidarFechaYHorario(fechaPactada);
+        if (errorHorario != null)
+        {
+            exitoEnvio = false;
+            mensajeFeedback = errorHorario;
+            return;
+        }
+
         if (string.IsNullOrWhiteSpace(direccionServicio) || string.IsNullOrWhiteSpace(descripcionProblema))
         {
             exitoEnvio = false;

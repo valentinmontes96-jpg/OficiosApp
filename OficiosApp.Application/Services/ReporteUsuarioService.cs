@@ -22,6 +22,8 @@ public class ReporteUsuarioService : IReporteUsuarioService
     public async Task<BaseResponse<IEnumerable<ReporteUsuarioResponseDto>>> ObtenerTodosAsync(string? estado = null)
     {
         var reportes = await _unitOfWork.ReportesUsuarios.ObtenerTodosAsync();
+        var usuariosPorId = (await _unitOfWork.Usuarios.ObtenerTodosAsync())
+            .ToDictionary(u => u.IdUsuario);
 
         var query = reportes.AsQueryable();
         if (!string.IsNullOrWhiteSpace(estado))
@@ -29,7 +31,7 @@ public class ReporteUsuarioService : IReporteUsuarioService
 
         var lista = query
             .OrderByDescending(r => r.FechaReporte)
-            .Select(MapearADto)
+            .Select(r => MapearADto(r, usuariosPorId))
             .ToList();
 
         return new BaseResponse<IEnumerable<ReporteUsuarioResponseDto>>
@@ -46,7 +48,10 @@ public class ReporteUsuarioService : IReporteUsuarioService
         if (reporte == null)
             return new BaseResponse<ReporteUsuarioResponseDto> { Success = false, ErrorMessage = "Reporte no encontrado." };
 
-        return new BaseResponse<ReporteUsuarioResponseDto> { Success = true, Data = MapearADto(reporte) };
+        var usuariosPorId = (await _unitOfWork.Usuarios.ObtenerTodosAsync())
+            .ToDictionary(u => u.IdUsuario);
+
+        return new BaseResponse<ReporteUsuarioResponseDto> { Success = true, Data = MapearADto(reporte, usuariosPorId) };
     }
 
     public async Task<BaseResponse<ReporteUsuarioResponseDto>> CrearAsync(int idUsuarioDenunciante, CrearReporteDto dto)
@@ -86,7 +91,10 @@ public class ReporteUsuarioService : IReporteUsuarioService
         _logger.LogWarning("Nuevo reporte {IdReporte}: Usuario {IdDenunciante} denunció al usuario {IdDenunciado}. Motivo: {Motivo}",
             nuevoReporte.IdReporte, idUsuarioDenunciante, dto.IdUsuarioDenunciado, nuevoReporte.Motivo);
 
-        return new BaseResponse<ReporteUsuarioResponseDto> { Success = true, Data = MapearADto(nuevoReporte) };
+        var usuariosPorId = (await _unitOfWork.Usuarios.ObtenerTodosAsync())
+            .ToDictionary(u => u.IdUsuario);
+
+        return new BaseResponse<ReporteUsuarioResponseDto> { Success = true, Data = MapearADto(nuevoReporte, usuariosPorId) };
     }
 
     public async Task<BaseResponse<bool>> ResolverAsync(int idReporte, int idAdministrador, ResolverReporteDto dto)
@@ -108,17 +116,29 @@ public class ReporteUsuarioService : IReporteUsuarioService
         return new BaseResponse<bool> { Success = true, Data = true };
     }
 
-    private static ReporteUsuarioResponseDto MapearADto(ReporteUsuario r) => new()
+    private static ReporteUsuarioResponseDto MapearADto(ReporteUsuario r, IReadOnlyDictionary<int, Usuario> usuariosPorId)
     {
-        IdReporte = r.IdReporte,
-        IdUsuarioDenunciante = r.IdUsuarioDenunciante,
-        NombreDenunciante = $"{r.Denunciante?.Nombre} {r.Denunciante?.Apellido}".Trim(),
-        IdUsuarioDenunciado = r.IdUsuarioDenunciado,
-        NombreDenunciado = $"{r.Denunciado?.Nombre} {r.Denunciado?.Apellido}".Trim(),
-        Motivo = r.Motivo,
-        Descripcion = r.Descripcion,
-        FechaReporte = r.FechaReporte,
-        Estado = r.Estado,
-        IdAdministradorResolutor = r.IdAdministradorResolutor
-    };
+        usuariosPorId.TryGetValue(r.IdUsuarioDenunciante, out var den);
+        usuariosPorId.TryGetValue(r.IdUsuarioDenunciado, out var acu);
+        Usuario? adm = null;
+        if (r.IdAdministradorResolutor.HasValue)
+            usuariosPorId.TryGetValue(r.IdAdministradorResolutor.Value, out adm);
+
+        return new ReporteUsuarioResponseDto
+        {
+            IdReporte = r.IdReporte,
+            IdUsuarioDenunciante = r.IdUsuarioDenunciante,
+            NombreDenunciante = den != null ? $"{den.Nombre} {den.Apellido}".Trim() : string.Empty,
+            EmailDenunciante = den?.Email ?? string.Empty,
+            IdUsuarioDenunciado = r.IdUsuarioDenunciado,
+            NombreDenunciado = acu != null ? $"{acu.Nombre} {acu.Apellido}".Trim() : string.Empty,
+            EmailDenunciado = acu?.Email ?? string.Empty,
+            Motivo = r.Motivo,
+            Descripcion = r.Descripcion,
+            FechaReporte = r.FechaReporte,
+            Estado = r.Estado,
+            IdAdministradorResolutor = r.IdAdministradorResolutor,
+            NombreAdministradorResolutor = adm != null ? $"{adm.Nombre} {adm.Apellido}".Trim() : null
+        };
+    }
 }

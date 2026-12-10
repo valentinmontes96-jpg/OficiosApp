@@ -338,10 +338,23 @@
         mensaje = null;
 
         exito = await ProfesionalService.AsignarZonasAsync(seleccionadas.ToList());
+        if (exito)
+        {
+            var idUsuario = await AuthService.ObtenerIdUsuarioAsync();
+            if (idUsuario.HasValue)
+            {
+                var perfil = await ProfesionalService.ObtenerPerfilAsync(idUsuario.Value);
+                if (perfil?.IdsZonas != null)
+                {
+                    seleccionadas = perfil.IdsZonas.ToHashSet();
+                }
+            }
+        }
+
         guardando = false;
 
         mensaje = exito
-            ? "¡Tus ciudades de cobertura fueron actualizadas!"
-            : "Error al guardar cobertura. Asegurate de haber guardado primero tu Perfil Profesional.";
+            ? "¡Tus ciudades de cobertura fueron guardadas con éxito!"
+            : "No se pudo guardar tu cobertura. Verificá tu conexión e intentá nuevamente.";
     }
 }

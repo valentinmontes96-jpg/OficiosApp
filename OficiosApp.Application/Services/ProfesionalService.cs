@@ -2,7 +2,6 @@
 using OficiosApp.Application.Interfaces;
 using OficiosApp.Domain.Entities;
 using OficiosApp.Domain.Interfaces;
-using OficiosApp.Shared.Dtos;
 using OficiosApp.Shared.Dtos.Base;
 using OficiosApp.Shared.Dtos.Profesionales;
 
@@ -21,23 +20,85 @@ public class ProfesionalService : IProfesionalService
 
     public async Task<BaseResponse<IEnumerable<ProfesionalResponseDto>>> ObtenerTodosAsync()
     {
-        // Dependiendo de tu UnitOfWork, podés necesitar un Include(p => p.Usuario) 
-        // para que traiga Nombre y Apellido.
+        var usuarios = await _unitOfWork.Usuarios.ObtenerTodosAsync();
         var profesionales = await _unitOfWork.Profesionales.ObtenerTodosAsync();
+        var relCategorias = await _unitOfWork.ProfesionalesCategorias.ObtenerTodosAsync();
+        var relZonas = await _unitOfWork.ProfesionalesZonas.ObtenerTodosAsync();
 
-        var lista = profesionales.Select(MapearADto).ToList();
+        var usuariosPorId = usuarios.ToDictionary(u => u.IdUsuario);
+        var profPorId = profesionales.ToDictionary(p => p.IdUsuario);
 
-        return new BaseResponse<IEnumerable<ProfesionalResponseDto>> { Success = true, Data = lista };
+        var catsPorProf = relCategorias
+            .GroupBy(pc => pc.IdUsuarioProfesional)
+            .ToDictionary(g => g.Key, g => g.Select(pc => pc.IdCategoria).Distinct().ToList());
+
+        var zonasPorProf = relZonas
+            .GroupBy(pz => pz.IdUsuarioProfesional)
+            .ToDictionary(g => g.Key, g => g.Select(pz => pz.IdZona).Distinct().ToList());
+
+        // Incluir todos los registros de PROFESIONALES + usuarios activos con rol Profesional (IdRol == 3)
+        // aunque todavía no hayan editado su biografía/tarifa.
+        var idsProfesionales = profPorId.Keys
+            .Union(usuarios.Where(u => u.Activo && u.IdRol == 3).Select(u => u.IdUsuario))
+            .Distinct();
+
+        var lista = new List<ProfesionalResponseDto>();
+
+        foreach (var idUsuario in idsProfesionales)
+        {
+            if (usuariosPorId.TryGetValue(idUsuario, out var usuario) && !usuario.Activo)
+                continue;
+
+            profPorId.TryGetValue(idUsuario, out var prof);
+            catsPorProf.TryGetValue(idUsuario, out var idsCats);
+            zonasPorProf.TryGetValue(idUsuario, out var idsZonas);
+
+            lista.Add(new ProfesionalResponseDto
+            {
+                IdUsuario = idUsuario,
+                Nombre = usuario?.Nombre ?? string.Empty,
+                Apellido = usuario?.Apellido ?? string.Empty,
+                Biografia = prof?.Biografia,
+                TarifaBase = prof?.TarifaBase,
+                DisponibleUrgencia = prof?.DisponibleUrgencia ?? false,
+                UltimaActualizacionDisponibilidad = prof?.UltimaActualizacionDisponibilidad,
+                IdsCategorias = idsCats ?? new List<int>(),
+                IdsZonas = idsZonas ?? new List<int>()
+            });
+        }
+
+        return new BaseResponse<IEnumerable<ProfesionalResponseDto>>
+        {
+            Success = true,
+            Data = lista.OrderByDescending(p => p.DisponibleUrgencia).ThenBy(p => p.Nombre).ToList()
+        };
     }
 
     public async Task<BaseResponse<ProfesionalResponseDto>> ObtenerPorIdAsync(int idUsuario)
     {
+        var usuario = await _unitOfWork.Usuarios.ObtenerPorIdAsync(idUsuario);
         var profesional = await _unitOfWork.Profesionales.ObtenerPorIdAsync(idUsuario);
 
-        if (profesional == null)
+        if (profesional == null && (usuario == null || !usuario.Activo))
             return new BaseResponse<ProfesionalResponseDto> { Success = false, ErrorMessage = "Profesional no encontrado." };
 
-        return new BaseResponse<ProfesionalResponseDto> { Success = true, Data = MapearADto(profesional) };
+        var relCategorias = await _unitOfWork.ProfesionalesCategorias.BuscarAsync(pc => pc.IdUsuarioProfesional == idUsuario);
+        var relZonas = await _unitOfWork.ProfesionalesZonas.BuscarAsync(pz => pz.IdUsuarioProfesional == idUsuario);
+
+        var dto = new ProfesionalResponseDto
+        {
+            IdUsuario = idUsuario,
+            Nombre = usuario?.Nombre ?? string.Empty,
+            Apellido = usuario?.Apellido ?? string.Empty,
+            Biografia = profesional?.Biografia,
+            TarifaBase = profesional?.TarifaBase,
+            DisponibleUrgencia = profesional?.DisponibleUrgencia ?? false,
+            UltimaActualizacionDisponibilidad = profesional?.UltimaActualizacionDisponibilidad,
+            IdsCategorias = relCategorias.Select(pc => pc.IdCategoria).Distinct().ToList(),
+            IdsZonas = relZonas.Select(pz => pz.IdZona).Distinct().ToList()
+        };
+
+        return new BaseResponse<ProfesionalResponseDto> { Success = true, Data = dto };
     }
 
     public async Task<BaseResponse<ProfesionalResponseDto>> ActualizarPerfilAsync(int idUsuario, ActualizarProfesionalDto dto)
@@ -47,7 +108,6 @@ public class ProfesionalService : IProfesionalService
 
         if (profesional == null)
         {
-            // Si el registro de extensión no existe, lo creamos
             profesional = new Profesional { IdUsuario = idUsuario };
             esNuevo = true;
         }
@@ -69,74 +129,94 @@ public class ProfesionalService : IProfesionalService
         if (cambioUrgencia)
             _logger.LogInformation("Profesional {Id} cambió su disponibilidad de urgencia a {Estado}", idUsuario, dto.DisponibleUrgencia);
 
-        return new BaseResponse<ProfesionalResponseDto> { Success = true, Data = MapearADto(profesional) };
+        return await ObtenerPorIdAsync(idUsuario);
     }
 
     public async Task<BaseResponse<bool>> AsignarCategoriasAsync(int idUsuario, List<int> idsCategorias)
     {
-        var profesional = await _unitOfWork.Profesionales.ObtenerPorIdAsync(idUsuario);
-        if (profesional == null)
-            return new BaseResponse<bool> { Success = false, ErrorMessage = "Profesional no encontrado." };
+        await AsegurarRegistroProfesionalAsync(idUsuario);
 
-        // 1. Limpiar las categorías actuales
-        profesional.ProfesionalesCategorias.Clear();
-
-        // 2. Asignar las nuevas
-        foreach (var idCat in idsCategorias)
+        // 1. Eliminar las relaciones actuales en la tabla puente desde base de datos
+        var actuales = await _unitOfWork.ProfesionalesCategorias.BuscarAsync(pc => pc.IdUsuarioProfesional == idUsuario);
+        foreach (var actual in actuales)
         {
-            profesional.ProfesionalesCategorias.Add(new ProfesionalCategoria
+            _unitOfWork.ProfesionalesCategorias.Eliminar(actual);
+        }
+
+        if (actuales.Count > 0)
+        {
+            await _unitOfWork.GuardarCambiosAsync();
+        }
+
+        // 2. Validar contra categorías existentes e insertar las nuevas sin duplicados
+        var categoriasExistentes = await _unitOfWork.Categorias.ObtenerTodosAsync();
+        var idsValidos = categoriasExistentes.Select(c => c.IdCategoria).ToHashSet();
+
+        foreach (var idCat in (idsCategorias ?? new List<int>()).Distinct().Where(idsValidos.Contains))
+        {
+            await _unitOfWork.ProfesionalesCategorias.AgregarAsync(new ProfesionalCategoria
             {
                 IdUsuarioProfesional = idUsuario,
                 IdCategoria = idCat
             });
         }
 
-        _unitOfWork.Profesionales.Actualizar(profesional);
         await _unitOfWork.GuardarCambiosAsync();
 
-        _logger.LogInformation("Categorías actualizadas para el profesional {IdUsuario}. Total asignadas: {Cantidad}", idUsuario, idsCategorias.Count);
+        _logger.LogInformation("Categorías actualizadas para el profesional {IdUsuario}. Total asignadas: {Cantidad}",
+            idUsuario, idsCategorias?.Distinct().Count() ?? 0);
 
         return new BaseResponse<bool> { Success = true, Data = true };
     }
 
     public async Task<BaseResponse<bool>> AsignarZonasAsync(int idUsuario, List<int> idsZonas)
     {
-        var profesional = await _unitOfWork.Profesionales.ObtenerPorIdAsync(idUsuario);
-        if (profesional == null)
-            return new BaseResponse<bool> { Success = false, ErrorMessage = "Profesional no encontrado." };
+        await AsegurarRegistroProfesionalAsync(idUsuario);
 
-        profesional.ProfesionalesZonas.Clear();
-
-        foreach (var idZona in idsZonas)
+        // 1. Eliminar las relaciones actuales en la tabla puente desde base de datos
+        var actuales = await _unitOfWork.ProfesionalesZonas.BuscarAsync(pz => pz.IdUsuarioProfesional == idUsuario);
+        foreach (var actual in actuales)
         {
-            profesional.ProfesionalesZonas.Add(new ProfesionalZona
+            _unitOfWork.ProfesionalesZonas.Eliminar(actual);
+        }
+
+        if (actuales.Count > 0)
+        {
+            await _unitOfWork.GuardarCambiosAsync();
+        }
+
+        // 2. Validar contra zonas existentes e insertar las nuevas sin duplicados
+        var zonasExistentes = await _unitOfWork.Zonas.ObtenerTodosAsync();
+        var idsValidos = zonasExistentes.Select(z => z.IdZona).ToHashSet();
+
+        foreach (var idZona in (idsZonas ?? new List<int>()).Distinct().Where(idsValidos.Contains))
+        {
+            await _unitOfWork.ProfesionalesZonas.AgregarAsync(new ProfesionalZona
             {
                 IdUsuarioProfesional = idUsuario,
                 IdZona = idZona
             });
         }
 
-        _unitOfWork.Profesionales.Actualizar(profesional);
         await _unitOfWork.GuardarCambiosAsync();
 
-        _logger.LogInformation("Zonas actualizadas para el profesional {IdUsuario}", idUsuario);
+        _logger.LogInformation("Ciudades actualizadas para el profesional {IdUsuario}. Total asignadas: {Cantidad}",
+            idUsuario, idsZonas?.Distinct().Count() ?? 0);
 
         return new BaseResponse<bool> { Success = true, Data = true };
     }
 
-    private static ProfesionalResponseDto MapearADto(Profesional p)
+    private async Task AsegurarRegistroProfesionalAsync(int idUsuario)
     {
-        return new ProfesionalResponseDto
+        var profesional = await _unitOfWork.Profesionales.ObtenerPorIdAsync(idUsuario);
+        if (profesional == null)
         {
-            IdUsuario = p.IdUsuario,
-            Nombre = p.Usuario?.Nombre ?? string.Empty,
-            Apellido = p.Usuario?.Apellido ?? string.Empty,
-            Biografia = p.Biografia,
-            TarifaBase = p.TarifaBase,
-            DisponibleUrgencia = p.DisponibleUrgencia,
-            UltimaActualizacionDisponibilidad = p.UltimaActualizacionDisponibilidad,
-            IdsCategorias = p.ProfesionalesCategorias.Select(pc => pc.IdCategoria).ToList(),
-            IdsZonas = p.ProfesionalesZonas.Select(pz => pz.IdZona).ToList() 
-        };
+            await _unitOfWork.Profesionales.AgregarAsync(new Profesional
+            {
+                IdUsuario = idUsuario,
+                UltimaActualizacionDisponibilidad = DateTime.UtcNow
+            });
+            await _unitOfWork.GuardarCambiosAsync();
+        }
     }
 }

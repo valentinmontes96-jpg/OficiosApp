@@ -22,17 +22,30 @@ public class FavoritoService : IFavoritoService
     public async Task<BaseResponse<IEnumerable<FavoritoResponseDto>>> ObtenerMisFavoritosAsync(int idUsuarioCliente)
     {
         var favoritos = await _unitOfWork.Favoritos.ObtenerTodosAsync();
+        var misFavoritos = favoritos.Where(f => f.IdUsuarioCliente == idUsuarioCliente).ToList();
 
-        var lista = favoritos
-            .Where(f => f.IdUsuarioCliente == idUsuarioCliente)
-            .Select(f => new FavoritoResponseDto
+        var profesionalesPorId = (await _unitOfWork.Profesionales.ObtenerTodosAsync())
+            .ToDictionary(p => p.IdUsuario);
+        var usuariosPorId = (await _unitOfWork.Usuarios.ObtenerTodosAsync())
+            .ToDictionary(u => u.IdUsuario);
+
+        var lista = misFavoritos
+            .Select(f =>
             {
-                IdUsuarioProfesional = f.IdUsuarioProfesional,
-                NombreProfesional = f.Profesional?.Usuario?.Nombre ?? string.Empty,
-                ApellidoProfesional = f.Profesional?.Usuario?.Apellido ?? string.Empty,
-                TarifaBase = f.Profesional?.TarifaBase,
-                DisponibleUrgencia = f.Profesional?.DisponibleUrgencia ?? false,
-                FechaAgregado = f.FechaAgregado
+                profesionalesPorId.TryGetValue(f.IdUsuarioProfesional, out var pro);
+                usuariosPorId.TryGetValue(f.IdUsuarioProfesional, out var usr);
+
+                return new FavoritoResponseDto
+                {
+                    IdUsuarioProfesional = f.IdUsuarioProfesional,
+                    NombreProfesional = usr?.Nombre ?? string.Empty,
+                    ApellidoProfesional = usr?.Apellido ?? string.Empty,
+                    EmailProfesional = usr?.Email ?? string.Empty,
+                    TelefonoProfesional = usr?.Telefono ?? string.Empty,
+                    TarifaBase = pro?.TarifaBase,
+                    DisponibleUrgencia = pro?.DisponibleUrgencia ?? false,
+                    FechaAgregado = f.FechaAgregado
+                };
             })
             .ToList();
 
@@ -65,6 +78,12 @@ public class FavoritoService : IFavoritoService
 
         if (yaExiste)
             return new BaseResponse<bool> { Success = false, ErrorMessage = "El profesional ya está en tu lista de favoritos." };
+
+        if (await _unitOfWork.Clientes.ObtenerPorIdAsync(idUsuarioCliente) == null)
+        {
+            await _unitOfWork.Clientes.AgregarAsync(new Cliente { IdUsuario = idUsuarioCliente });
+            await _unitOfWork.GuardarCambiosAsync();
+        }
 
         var nuevoFavorito = new Favorito
         {

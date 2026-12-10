@@ -7,6 +7,7 @@
 @inject IProfesionalMobileService ProfesionalService
 @inject IAuthService AuthService
 @inject IUbicacionService Ubicacion
+@inject IModoUsuarioService ModoUsuario
 @inject NavigationManager Nav
 
 <div class="h-full flex flex-col bg-slate-50">
@@ -16,7 +17,9 @@
             <div class="flex items-center space-x-2">
                 <span class="text-xl">🛠️</span>
                 <h1 class="text-lg font-extrabold tracking-tight">OficiosApp</h1>
-                <span class="text-[10px] uppercase tracking-wider bg-blue-500/80 px-2 py-0.5 rounded-full font-bold">Cliente</span>
+                <span class="text-[10px] uppercase tracking-wider bg-blue-500/80 px-2 py-0.5 rounded-full font-bold">
+                    @(esProfesional ? "Modo Cliente" : "Cliente")
+                </span>
             </div>
             @if (!string.IsNullOrWhiteSpace(nombreUsuario))
             {
@@ -36,6 +39,21 @@
 
     <!-- Contenido desplazable -->
     <main class="p-4 flex-1 overflow-y-auto space-y-4">
+        @if (esProfesional)
+        {
+            <div class="bg-slate-900 text-white px-3.5 py-2.5 rounded-2xl shadow-sm flex items-center justify-between gap-2">
+                <div class="min-w-0">
+                    <span class="block text-xs font-extrabold text-amber-400">🧰 Modo Contratación Activo</span>
+                    <span class="block text-[11px] text-slate-300 truncate">Buscá y contratá a otros colegas</span>
+                </div>
+                <button type="button"
+                        @onclick="VolverAPanelProfesional"
+                        class="px-3 py-1.5 bg-amber-500 text-slate-950 font-extrabold rounded-xl text-[11px] shrink-0 active:scale-95 transition-all">
+                    Panel Pro →
+                </button>
+            </div>
+        }
+
         <!-- Selector persistente de ciudad del cliente -->
         <div>
             <span class="block text-[11px] font-bold text-gray-500 uppercase tracking-wider mb-1">¿Dónde necesitás el servicio?</span>
@@ -157,6 +175,8 @@
     private List<ZonaResponseDto> zonas = new();
     private string terminoBusqueda = string.Empty;
     private string? nombreUsuario;
+    private int? idUsuarioActual;
+    private bool esProfesional = false;
     private bool cargando = true;
 
     private int idZonaFiltro
@@ -176,14 +196,21 @@
     protected override async Task OnInitializedAsync()
     {
         var idRol = await AuthService.ObtenerIdRolAsync();
-        if (idRol == 3)
+        esProfesional = idRol == 3;
+        if (esProfesional)
         {
-            Nav.NavigateTo("/home-profesional", replace: true);
-            return;
+            ModoUsuario.ActivarModoCliente();
         }
 
+        idUsuarioActual = await AuthService.ObtenerIdUsuarioAsync();
         nombreUsuario = await AuthService.ObtenerNombreUsuarioAsync();
         await CargarDatosAsync();
+    }
+
+    private void VolverAPanelProfesional()
+    {
+        ModoUsuario.ActivarModoProfesional();
+        Nav.NavigateTo("/home-profesional");
     }
 
     private async Task CargarDatosAsync()
@@ -211,6 +238,7 @@
 
     private int ContarProfesionalesEnCategoria(int idCategoria) =>
         profesionales.Count(p =>
+            (!idUsuarioActual.HasValue || p.IdUsuario != idUsuarioActual.Value) &&
             p.IdsCategorias != null &&
             p.IdsCategorias.Contains(idCategoria) &&
             (idZonaFiltro == 0 || (p.IdsZonas != null && p.IdsZonas.Contains(idZonaFiltro))));
@@ -232,6 +260,7 @@
 
     private async Task CerrarSesion()
     {
+        ModoUsuario.ActivarModoProfesional();
         await AuthService.LogoutAsync();
         Nav.NavigateTo("/", replace: true);
     }

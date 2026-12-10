@@ -24,6 +24,7 @@ public static class MauiProgram
         // Servicios de almacenamiento y autenticación
         builder.Services.AddSingleton<ITokenStorage, TokenStorage>();
         builder.Services.AddSingleton<IUbicacionService, UbicacionService>();
+        builder.Services.AddSingleton<IModoUsuarioService, ModoUsuarioService>();
         builder.Services.AddTransient<MobileAuthHeaderHandler>();
 
         // Cliente HTTP apuntando a tu API en producción

@@ -22,10 +22,11 @@ public class ResenaService : IResenaService
     public async Task<BaseResponse<IEnumerable<ResenaResponseDto>>> ObtenerTodasAsync()
     {
         var resenas = await _unitOfWork.Resenas.ObtenerTodosAsync();
+        var lista = await MapearListaADtoAsync(resenas);
         return new BaseResponse<IEnumerable<ResenaResponseDto>>
         {
             Success = true,
-            Data = resenas.Select(MapearADto).ToList()
+            Data = lista
         };
     }
 
@@ -35,7 +36,8 @@ public class ResenaService : IResenaService
         if (resena == null)
             return new BaseResponse<ResenaResponseDto> { Success = false, ErrorMessage = "Reseña no encontrada." };
 
-        return new BaseResponse<ResenaResponseDto> { Success = true, Data = MapearADto(resena) };
+        var dto = (await MapearListaADtoAsync(new[] { resena })).First();
+        return new BaseResponse<ResenaResponseDto> { Success = true, Data = dto };
     }
 
     public async Task<BaseResponse<ResenaResponseDto>> ObtenerPorCitaAsync(int idCita)
@@ -46,16 +48,20 @@ public class ResenaService : IResenaService
         if (resena == null)
             return new BaseResponse<ResenaResponseDto> { Success = false, ErrorMessage = "No existe reseña para la cita solicitada." };
 
-        return new BaseResponse<ResenaResponseDto> { Success = true, Data = MapearADto(resena) };
+        var dto = (await MapearListaADtoAsync(new[] { resena })).First();
+        return new BaseResponse<ResenaResponseDto> { Success = true, Data = dto };
     }
 
     public async Task<BaseResponse<IEnumerable<ResenaResponseDto>>> ObtenerPorProfesionalAsync(int idUsuarioProfesional)
     {
         var resenas = await _unitOfWork.Resenas.ObtenerTodosAsync();
-        var lista = resenas
-            .Where(r => r.Cita != null && r.Cita.IdUsuarioProfesional == idUsuarioProfesional)
-            .Select(MapearADto)
-            .ToList();
+        var citasIdsPro = (await _unitOfWork.Citas.ObtenerTodosAsync())
+            .Where(c => c.IdUsuarioProfesional == idUsuarioProfesional)
+            .Select(c => c.IdCita)
+            .ToHashSet();
+
+        var filtradas = resenas.Where(r => citasIdsPro.Contains(r.IdCita)).ToList();
+        var lista = await MapearListaADtoAsync(filtradas);
 
         return new BaseResponse<IEnumerable<ResenaResponseDto>> { Success = true, Data = lista };
     }
@@ -87,7 +93,8 @@ public class ResenaService : IResenaService
         _logger.LogInformation("Reseña creada con ID {IdResena} para la cita {IdCita} con puntaje {Puntuacion}",
             nuevaResena.IdResena, dto.IdCita, dto.Puntuacion);
 
-        return new BaseResponse<ResenaResponseDto> { Success = true, Data = MapearADto(nuevaResena) };
+        var respuestaDto = (await MapearListaADtoAsync(new[] { nuevaResena })).First();
+        return new BaseResponse<ResenaResponseDto> { Success = true, Data = respuestaDto };
     }
 
     public async Task<BaseResponse<bool>> EliminarAsync(int idResena)
@@ -104,12 +111,41 @@ public class ResenaService : IResenaService
         return new BaseResponse<bool> { Success = true, Data = true };
     }
 
-    private static ResenaResponseDto MapearADto(Resena r) => new()
+    private async Task<List<ResenaResponseDto>> MapearListaADtoAsync(IEnumerable<Resena> resenas)
     {
-        IdResena = r.IdResena,
-        IdCita = r.IdCita,
-        Puntuacion = r.Puntuacion,
-        Comentario = r.Comentario,
-        FechaCreacion = r.FechaCreacion
-    };
+        var listaResenas = resenas.ToList();
+        if (listaResenas.Count == 0)
+            return new List<ResenaResponseDto>();
+
+        var citasPorId = (await _unitOfWork.Citas.ObtenerTodosAsync())
+            .ToDictionary(c => c.IdCita);
+        var usuariosPorId = (await _unitOfWork.Usuarios.ObtenerTodosAsync())
+            .ToDictionary(u => u.IdUsuario);
+
+        return listaResenas.Select(r =>
+        {
+            citasPorId.TryGetValue(r.IdCita, out var cita);
+            Usuario? cliente = null;
+            Usuario? profesional = null;
+            if (cita != null)
+            {
+                usuariosPorId.TryGetValue(cita.IdUsuarioCliente, out cliente);
+                usuariosPorId.TryGetValue(cita.IdUsuarioProfesional, out profesional);
+            }
+
+            return new ResenaResponseDto
+            {
+                IdResena = r.IdResena,
+                IdCita = r.IdCita,
+                IdUsuarioCliente = cita?.IdUsuarioCliente ?? 0,
+                NombreCliente = cliente != null ? $"{cliente.Nombre} {cliente.Apellido}".Trim() : string.Empty,
+                EmailCliente = cliente?.Email ?? string.Empty,
+                IdUsuarioProfesional = cita?.IdUsuarioProfesional ?? 0,
+                NombreProfesional = profesional != null ? $"{profesional.Nombre} {profesional.Apellido}".Trim() : string.Empty,
+                Puntuacion = r.Puntuacion,
+                Comentario = r.Comentario,
+                FechaCreacion = r.FechaCreacion
+            };
+        }).ToList();
+    }
 }

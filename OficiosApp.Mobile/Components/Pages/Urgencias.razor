@@ -6,6 +6,7 @@
 @inject IProfesionalMobileService ProfesionalService
 @inject ICategoriaService CategoriaService
 @inject IUbicacionService Ubicacion
+@inject IAuthService AuthService
 @inject NavigationManager Nav
 
 <div class="h-full flex flex-col bg-slate-50">
@@ -167,8 +168,11 @@
         var tareaCats = CategoriaService.ObtenerCategoriasAsync();
         var tareaZonas = ProfesionalService.ObtenerZonasAsync();
 
+        var idUsuarioActual = await AuthService.ObtenerIdUsuarioAsync();
         var todos = await tareaPros;
-        profesionalesGuardia = todos.Where(p => p.DisponibleUrgencia).ToList();
+        profesionalesGuardia = todos
+            .Where(p => p.DisponibleUrgencia && (!idUsuarioActual.HasValue || p.IdUsuario != idUsuarioActual.Value))
+            .ToList();
         categorias = await tareaCats;
         zonas = await tareaZonas;
 

@@ -1,4 +1,5 @@
 ﻿using OficiosApp.Application.Interfaces;
+using OficiosApp.Domain.Entities;
 using OficiosApp.Domain.Interfaces;
 using OficiosApp.Shared.Dtos.Base;
 using OficiosApp.Shared.Dtos.Perfil;
@@ -99,6 +100,21 @@ public class UsuarioService : IUsuarioService
 
         _unitOfWork.Usuarios.Actualizar(usuario);
         await _unitOfWork.GuardarCambiosAsync();
+
+        if (dto.IdRol == 3 && await _unitOfWork.Profesionales.ObtenerPorIdAsync(idUsuario) == null)
+        {
+            await _unitOfWork.Profesionales.AgregarAsync(new Profesional
+            {
+                IdUsuario = idUsuario,
+                UltimaActualizacionDisponibilidad = DateTime.UtcNow
+            });
+            await _unitOfWork.GuardarCambiosAsync();
+        }
+        else if (dto.IdRol == 2 && await _unitOfWork.Clientes.ObtenerPorIdAsync(idUsuario) == null)
+        {
+            await _unitOfWork.Clientes.AgregarAsync(new Cliente { IdUsuario = idUsuario });
+            await _unitOfWork.GuardarCambiosAsync();
+        }
 
         return await ObtenerPorIdAsync(idUsuario);
     }

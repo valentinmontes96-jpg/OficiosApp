@@ -1,7 +1,9 @@
 ﻿@inherits LayoutComponentBase
+@implements IDisposable
 @using OficiosApp.Mobile.Services
 @inject NavigationManager Nav
 @inject IAuthService AuthService
+@inject IModoUsuarioService ModoUsuario
 
 <div class="flex flex-col h-full bg-slate-50">
 
@@ -10,34 +12,85 @@
         @Body
     </div>
 
-    <!-- Barra inferior dinámica según el rol (Cliente vs Profesional) -->
-    <nav class="bg-white border-t border-gray-200 flex justify-around py-2.5 text-xs text-gray-500 pb-safe shadow-sm">
+    <!-- Barra inferior dinámica según el rol y modo activo (Profesional vs Cliente) -->
+    <nav class="bg-white border-t border-gray-200 flex justify-around py-2.5 text-[11px] text-gray-500 pb-safe shadow-sm">
 
-        <button type="button"
-                class="flex flex-col items-center cursor-pointer hover:text-blue-600 transition-colors"
-                @onclick="IrAHome">
-            <span class="text-lg mb-0.5">🏠</span>
-            <span class="font-bold">@(esProfesional ? "Panel" : "Inicio")</span>
-        </button>
-
-        <button type="button"
-                class="flex flex-col items-center cursor-pointer hover:text-blue-600 transition-colors"
-                @onclick="IrASolicitudesOCitas">
-            <span class="text-lg mb-0.5">@(esProfesional ? "📋" : "📅")</span>
-            <span class="font-semibold">@(esProfesional ? "Solicitudes" : "Mis Citas")</span>
-        </button>
-
-        @if (esProfesional)
+        @if (esProfesional && !ModoUsuario.ViendoComoCliente)
         {
             <button type="button"
-                    class="flex flex-col items-center cursor-pointer hover:text-blue-600 transition-colors"
+                    class="flex flex-col items-center cursor-pointer hover:text-slate-900 transition-colors"
+                    @onclick='() => Nav.NavigateTo("/home-profesional")'>
+                <span class="text-lg mb-0.5">🏠</span>
+                <span class="font-bold">Panel</span>
+            </button>
+
+            <button type="button"
+                    class="flex flex-col items-center cursor-pointer hover:text-slate-900 transition-colors"
+                    @onclick='() => Nav.NavigateTo("/solicitudes-profesional")'>
+                <span class="text-lg mb-0.5">📋</span>
+                <span class="font-semibold">Solicitudes</span>
+            </button>
+
+            <button type="button"
+                    class="flex flex-col items-center cursor-pointer text-blue-600 hover:text-blue-700 transition-colors"
+                    @onclick="IrAContratarComoCliente">
+                <span class="text-lg mb-0.5">🛒</span>
+                <span class="font-bold">Contratar</span>
+            </button>
+
+            <button type="button"
+                    class="flex flex-col items-center cursor-pointer hover:text-slate-900 transition-colors"
                     @onclick='() => Nav.NavigateTo("/perfil-profesional")'>
                 <span class="text-lg mb-0.5">👤</span>
                 <span class="font-semibold">Mi Perfil</span>
             </button>
         }
+        else if (esProfesional && ModoUsuario.ViendoComoCliente)
+        {
+            <button type="button"
+                    class="flex flex-col items-center cursor-pointer hover:text-blue-600 transition-colors"
+                    @onclick='() => Nav.NavigateTo("/home-cliente")'>
+                <span class="text-lg mb-0.5">🔍</span>
+                <span class="font-bold">Explorar</span>
+            </button>
+
+            <button type="button"
+                    class="flex flex-col items-center cursor-pointer hover:text-blue-600 transition-colors"
+                    @onclick='() => Nav.NavigateTo("/citas")'>
+                <span class="text-lg mb-0.5">📅</span>
+                <span class="font-semibold">Contratadas</span>
+            </button>
+
+            <button type="button"
+                    class="flex flex-col items-center cursor-pointer hover:text-red-600 transition-colors"
+                    @onclick='() => Nav.NavigateTo("/urgencias")'>
+                <span class="text-lg mb-0.5">🚨</span>
+                <span class="font-semibold">Urgencias</span>
+            </button>
+
+            <button type="button"
+                    class="flex flex-col items-center cursor-pointer text-amber-600 hover:text-amber-700 transition-colors"
+                    @onclick="VolverAModoProfesional">
+                <span class="text-lg mb-0.5">🧰</span>
+                <span class="font-extrabold">Modo Pro</span>
+            </button>
+        }
         else
         {
+            <button type="button"
+                    class="flex flex-col items-center cursor-pointer hover:text-blue-600 transition-colors"
+                    @onclick='() => Nav.NavigateTo("/home-cliente")'>
+                <span class="text-lg mb-0.5">🏠</span>
+                <span class="font-bold">Inicio</span>
+            </button>
+
+            <button type="button"
+                    class="flex flex-col items-center cursor-pointer hover:text-blue-600 transition-colors"
+                    @onclick='() => Nav.NavigateTo("/citas")'>
+                <span class="text-lg mb-0.5">📅</span>
+                <span class="font-semibold">Mis Citas</span>
+            </button>
+
             <button type="button"
                     class="flex flex-col items-center cursor-pointer hover:text-red-600 transition-colors"
                     @onclick='() => Nav.NavigateTo("/urgencias")'>
@@ -59,27 +112,43 @@
 @code {
     private bool esProfesional = false;
 
+    protected override void OnInitialized()
+    {
+        ModoUsuario.OnCambioModo += ManejarCambioModo;
+    }
+
     protected override async Task OnParametersSetAsync()
     {
         var idRol = await AuthService.ObtenerIdRolAsync();
         esProfesional = idRol == 3;
     }
 
-    private async Task IrAHome()
+    private void ManejarCambioModo()
     {
-        var ruta = await AuthService.ObtenerRutaHomePorRolAsync();
-        Nav.NavigateTo(ruta);
+        _ = InvokeAsync(StateHasChanged);
     }
 
-    private async Task IrASolicitudesOCitas()
+    private void IrAContratarComoCliente()
     {
-        var idRol = await AuthService.ObtenerIdRolAsync();
-        Nav.NavigateTo(idRol == 3 ? "/solicitudes-profesional" : "/citas");
+        ModoUsuario.ActivarModoCliente();
+        Nav.NavigateTo("/home-cliente");
+    }
+
+    private void VolverAModoProfesional()
+    {
+        ModoUsuario.ActivarModoProfesional();
+        Nav.NavigateTo("/home-profesional");
     }
 
     private async Task CerrarSesion()
     {
+        ModoUsuario.ActivarModoProfesional();
         await AuthService.LogoutAsync();
         Nav.NavigateTo("/login", replace: true);
+    }
+
+    public void Dispose()
+    {
+        ModoUsuario.OnCambioModo -= ManejarCambioModo;
     }
 }

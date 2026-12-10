@@ -10,18 +10,32 @@ public static class DataSeeder
 {
     public static async Task SeedAsync(ApplicationDbContext context, IConfiguration config)
     {
-        // 1. Roles del Sistema
+        // 1. Roles del Sistema (1 = Admin, 2 = Cliente, 3 = Profesional)
         if (!await context.Roles.AnyAsync())
         {
             var roles = new List<Rol>
             {
                 new() { Nombre = "Admin", Descripcion = "Administrador del sistema" },
-                new() { Nombre = "Profesional", Descripcion = "Trabajador u oficio verificado" },
-                new() { Nombre = "Cliente", Descripcion = "Cliente que contrata servicios" }
+                new() { Nombre = "Cliente", Descripcion = "Cliente que contrata servicios" },
+                new() { Nombre = "Profesional", Descripcion = "Trabajador u oficio verificado" }
             };
 
             await context.Roles.AddRangeAsync(roles);
             await context.SaveChangesAsync();
+        }
+        else
+        {
+            // Asegurar alineación de nombres con la convención de toda la plataforma (2 = Cliente, 3 = Profesional)
+            var rol2 = await context.Roles.FirstOrDefaultAsync(r => r.IdRol == 2);
+            var rol3 = await context.Roles.FirstOrDefaultAsync(r => r.IdRol == 3);
+            if (rol2 != null && rol3 != null && rol2.Nombre == "Profesional" && rol3.Nombre == "Cliente")
+            {
+                rol2.Nombre = "Cliente";
+                rol2.Descripcion = "Cliente que contrata servicios";
+                rol3.Nombre = "Profesional";
+                rol3.Descripcion = "Trabajador u oficio verificado";
+                await context.SaveChangesAsync();
+            }
         }
 
         // 2. Estados de Citas / Solicitudes

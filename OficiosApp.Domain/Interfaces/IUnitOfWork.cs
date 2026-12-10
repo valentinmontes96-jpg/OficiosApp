@@ -10,6 +10,8 @@ public interface IUnitOfWork : IDisposable
     IGenericRepository<Categoria> Categorias { get; }
     IGenericRepository<Zona> Zonas { get; }
     IGenericRepository<Provincia> Provincias { get; }
+    IGenericRepository<ProfesionalCategoria> ProfesionalesCategorias { get; }
+    IGenericRepository<ProfesionalZona> ProfesionalesZonas { get; }
     IGenericRepository<Cita> Citas { get; }
     IGenericRepository<EstadoCita> EstadosCita { get; }
     IGenericRepository<Resena> Resenas { get; }
@@ -22,7 +24,5 @@ public interface IUnitOfWork : IDisposable
     IGenericRepository<Rol> Roles { get; }
     IGenericRepository<EstadoCita> EstadoCita { get; }
 
-
-    // Cambiamos CompleteAsync por GuardarCambiosAsync
     Task<int> GuardarCambiosAsync();
 }

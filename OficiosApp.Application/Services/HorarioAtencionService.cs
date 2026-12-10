@@ -48,6 +48,16 @@ public class HorarioAtencionService : IHorarioAtencionService
             };
         }
 
+        if (await _unitOfWork.Profesionales.ObtenerPorIdAsync(idUsuarioProfesional) == null)
+        {
+            await _unitOfWork.Profesionales.AgregarAsync(new Profesional
+            {
+                IdUsuario = idUsuarioProfesional,
+                UltimaActualizacionDisponibilidad = DateTime.UtcNow
+            });
+            await _unitOfWork.GuardarCambiosAsync();
+        }
+
         var todos = await _unitOfWork.HorariosAtencion.ObtenerTodosAsync();
         var existente = todos.FirstOrDefault(h => h.IdUsuarioProfesional == idUsuarioProfesional && h.DiaSemana == dto.DiaSemana);
 
@@ -90,6 +100,16 @@ public class HorarioAtencionService : IHorarioAtencionService
                     ErrorMessage = $"Inconsistencia en día {item.DiaSemana}: La hora de apertura debe ser anterior a la de cierre."
                 };
             }
+        }
+
+        if (await _unitOfWork.Profesionales.ObtenerPorIdAsync(idUsuarioProfesional) == null)
+        {
+            await _unitOfWork.Profesionales.AgregarAsync(new Profesional
+            {
+                IdUsuario = idUsuarioProfesional,
+                UltimaActualizacionDisponibilidad = DateTime.UtcNow
+            });
+            await _unitOfWork.GuardarCambiosAsync();
         }
 
         var todos = await _unitOfWork.HorariosAtencion.ObtenerTodosAsync();

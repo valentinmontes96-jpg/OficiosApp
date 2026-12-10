@@ -7,6 +7,7 @@
 @inject IProfesionalMobileService ProfesionalService
 @inject ICategoriaService CategoriaService
 @inject IUbicacionService Ubicacion
+@inject IAuthService AuthService
 @inject NavigationManager Nav
 
 <div class="h-full flex flex-col bg-slate-50">
@@ -166,6 +167,7 @@
 
     private string textoBusqueda = string.Empty;
     private bool soloUrgencias = false;
+    private int? idUsuarioActual;
     private bool cargando = true;
 
     // Ciudad elegida por el cliente (se recuerda entre sesiones)
@@ -178,6 +180,7 @@
     protected override async Task OnParametersSetAsync()
     {
         cargando = true;
+        idUsuarioActual = await AuthService.ObtenerIdUsuarioAsync();
         var tareaPros = ProfesionalService.ObtenerTodosAsync();
         var tareaCats = CategoriaService.ObtenerCategoriasAsync();
         var tareaZonas = ProfesionalService.ObtenerZonasAsync();
@@ -202,6 +205,11 @@
         get
         {
             var query = todosProfesionales.AsEnumerable();
+
+            if (idUsuarioActual.HasValue)
+            {
+                query = query.Where(p => p.IdUsuario != idUsuarioActual.Value);
+            }
 
             if (IdCategoria > 0)
             {
