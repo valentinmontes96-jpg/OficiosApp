@@ -75,6 +75,9 @@ public class ResenaService : IResenaService
         if (cita.IdUsuarioCliente != idUsuarioCliente)
             return new BaseResponse<ResenaResponseDto> { Success = false, ErrorMessage = "No tenés autorización para calificar una cita ajena." };
 
+        if (cita.IdEstadoCita != 4)
+            return new BaseResponse<ResenaResponseDto> { Success = false, ErrorMessage = "Solo podés calificar al profesional una vez que el trabajo esté marcado como Completado." };
+
         var resenasExistentes = await _unitOfWork.Resenas.ObtenerTodosAsync();
         if (resenasExistentes.Any(r => r.IdCita == dto.IdCita))
             return new BaseResponse<ResenaResponseDto> { Success = false, ErrorMessage = "Esta cita ya cuenta con una reseña registrada." };

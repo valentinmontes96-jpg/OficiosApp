@@ -4,6 +4,7 @@
 @inject NavigationManager Nav
 @inject IAuthService AuthService
 @inject IModoUsuarioService ModoUsuario
+@inject IProfesionalMobileService ProfesionalService
 
 <div class="flex flex-col h-full bg-slate-50">
 
@@ -41,7 +42,17 @@
             <button type="button"
                     class="flex flex-col items-center cursor-pointer hover:text-slate-900 transition-colors"
                     @onclick='() => Nav.NavigateTo("/perfil-profesional")'>
-                <span class="text-lg mb-0.5">👤</span>
+                @if (!string.IsNullOrWhiteSpace(ModoUsuario.FotoPerfilActual) && !errorFotoMenu)
+                {
+                    <img src="@ModoUsuario.FotoPerfilActual"
+                         alt=""
+                         @onerror="() => errorFotoMenu = true"
+                         class="w-6 h-6 rounded-full object-cover border-2 border-amber-400 mb-0.5 shadow-sm" />
+                }
+                else
+                {
+                    <span class="text-lg mb-0.5">👤</span>
+                }
                 <span class="font-semibold">Mi Perfil</span>
             </button>
         }
@@ -111,6 +122,8 @@
 
 @code {
     private bool esProfesional = false;
+    private bool errorFotoMenu = false;
+    private int? idUsuarioFotoCargada;
 
     protected override void OnInitialized()
     {
@@ -121,10 +134,26 @@
     {
         var idRol = await AuthService.ObtenerIdRolAsync();
         esProfesional = idRol == 3;
+
+        if (esProfesional)
+        {
+            var idUsuario = await AuthService.ObtenerIdUsuarioAsync();
+            if (idUsuario.HasValue && idUsuarioFotoCargada != idUsuario.Value)
+            {
+                idUsuarioFotoCargada = idUsuario.Value;
+                var foto = await ProfesionalService.ObtenerFotoPerfilAsync(idUsuario.Value);
+                if (!string.IsNullOrWhiteSpace(foto))
+                {
+                    errorFotoMenu = false;
+                    ModoUsuario.ActualizarFotoPerfil(foto);
+                }
+            }
+        }
     }
 
     private void ManejarCambioModo()
     {
+        errorFotoMenu = false;
         _ = InvokeAsync(StateHasChanged);
     }
 
@@ -142,7 +171,9 @@
 
     private async Task CerrarSesion()
     {
-        ModoUsuario.ActivarModoProfesional();
+        idUsuarioFotoCargada = null;
+        errorFotoMenu = false;
+        ModoUsuario.LimpiarSesion();
         await AuthService.LogoutAsync();
         Nav.NavigateTo("/login", replace: true);
     }

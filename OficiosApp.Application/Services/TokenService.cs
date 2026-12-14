@@ -6,7 +6,7 @@ using Microsoft.IdentityModel.Tokens;
 using OficiosApp.Application.Interfaces;
 using OficiosApp.Domain.Entities;
 
-namespace OficiosApp.Infrastructure.Services;
+namespace OficiosApp.Application.Services;
 
 public class TokenService : ITokenService
 {

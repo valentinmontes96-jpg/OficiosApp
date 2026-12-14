@@ -2,9 +2,10 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using OficiosApp.Domain.Entities;
+using OficiosApp.Infrastructure.Data;
 using OficiosApp.Shared.Dtos.Zonas;
 
-namespace OficiosApp.Infrastructure.Data;
+namespace OficiosApp.API;
 
 public static class DataSeeder
 {

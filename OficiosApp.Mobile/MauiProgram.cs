@@ -2,6 +2,8 @@
 using OficiosApp.Mobile.Services;
 using OficiosApp.Mobile.Services.Auth;
 
+namespace OficiosApp.Mobile;
+
 public static class MauiProgram
 {
     public static MauiApp CreateMauiApp()

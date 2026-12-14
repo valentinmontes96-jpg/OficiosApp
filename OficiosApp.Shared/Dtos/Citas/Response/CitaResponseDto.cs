@@ -1,7 +1,11 @@
-﻿namespace OficiosApp.Shared.Dtos.Citas.Response;
+﻿using System.Text.Json.Serialization;
+
+namespace OficiosApp.Shared.Dtos.Citas.Response;
 
 public class CitaResponseDto
 {
+    public const string SeparadorLocalidad = " — ";
+
     public int IdCita { get; set; }
 
     public int IdUsuarioCliente { get; set; }
@@ -22,4 +26,30 @@ public class CitaResponseDto
     public string DescripcionProblema { get; set; } = string.Empty;
     public string DireccionServicio { get; set; } = string.Empty;
     public DateTime? FechaRespuesta { get; set; }
+
+    [JsonIgnore]
+    public string? LocalidadServicio
+    {
+        get
+        {
+            if (string.IsNullOrWhiteSpace(DireccionServicio))
+                return null;
+
+            var idx = DireccionServicio.IndexOf(SeparadorLocalidad, StringComparison.Ordinal);
+            return idx > 0 ? DireccionServicio[..idx].Trim() : null;
+        }
+    }
+
+    [JsonIgnore]
+    public string CalleServicio
+    {
+        get
+        {
+            if (string.IsNullOrWhiteSpace(DireccionServicio))
+                return string.Empty;
+
+            var idx = DireccionServicio.IndexOf(SeparadorLocalidad, StringComparison.Ordinal);
+            return idx > 0 ? DireccionServicio[(idx + SeparadorLocalidad.Length)..].Trim() : DireccionServicio;
+        }
+    }
 }

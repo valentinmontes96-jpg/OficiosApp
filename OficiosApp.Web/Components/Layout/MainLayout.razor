@@ -1,7 +1,16 @@
 ﻿@using MudBlazor
 @inherits LayoutComponentBase
+@inject IJSRuntime JS
 
 @Body
+
+<button type="button"
+        class="web-theme-toggle"
+        @onclick="AlternarTema"
+        title="@(esClaro ? "Cambiar a modo oscuro" : "Cambiar a modo claro")">
+    <span>@(esClaro ? "🌙" : "☀️")</span>
+    <span>@(esClaro ? "Modo Oscuro" : "Modo Claro")</span>
+</button>
 
 <div id="blazor-error-ui" data-nosnippet>
     An unhandled error has occurred.
@@ -12,3 +21,29 @@
 <MudThemeProvider />
 <MudDialogProvider />
 <MudSnackbarProvider />
+
+@code {
+    private bool esClaro;
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender)
+        {
+            try
+            {
+                esClaro = await JS.InvokeAsync<bool>("oficiosWebTema.esClaro");
+                StateHasChanged();
+            }
+            catch { }
+        }
+    }
+
+    private async Task AlternarTema()
+    {
+        try
+        {
+            esClaro = await JS.InvokeAsync<bool>("oficiosWebTema.alternar");
+        }
+        catch { }
+    }
+}

@@ -1,0 +1,229 @@
+@page "/mi-portfolio"
+@using Microsoft.AspNetCore.Components.Forms
+@using OficiosApp.Shared.Dtos.Portfolio
+@using OficiosApp.Mobile.Services
+@inject IProfesionalMobileService ProfesionalService
+@inject IAuthService AuthService
+@inject NavigationManager Nav
+
+<div class="h-full flex flex-col bg-slate-50">
+    <header class="bg-slate-900 text-white px-4 py-3.5 shadow-md z-10 flex items-center justify-between">
+        <div class="flex items-center gap-3">
+            <button type="button"
+                    @onclick='() => Nav.NavigateTo("/home-profesional")'
+                    class="p-1.5 rounded-lg hover:bg-slate-800 active:bg-slate-700 transition-colors">
+                ←
+            </button>
+            <div>
+                <h1 class="text-base font-extrabold leading-tight">Mis Trabajos (Portfolio)</h1>
+                <p class="text-[11px] text-slate-300">Mostrá fotos reales de tus servicios a los clientes</p>
+            </div>
+        </div>
+        <button type="button"
+                @onclick='() => Nav.NavigateTo("/perfil-profesional")'
+                class="px-3 py-1.5 bg-white/10 hover:bg-white/20 text-amber-300 font-bold rounded-xl text-[11px]">
+            Foto Perfil
+        </button>
+    </header>
+
+    <main class="p-4 flex-1 overflow-y-auto space-y-4">
+        <!-- Formulario para subir nueva foto de trabajo -->
+        <div class="bg-white p-4 rounded-2xl shadow-sm border border-gray-200 space-y-3">
+            <h2 class="text-sm font-extrabold text-gray-900">📸 Agregar Foto de Trabajo</h2>
+
+            <div>
+                <label class="block text-xs font-semibold text-gray-600 mb-1">Descripción del trabajo realizado</label>
+                <input type="text"
+                       maxlength="200"
+                       @bind="descripcionNueva"
+                       placeholder="Ej: Instalación de aire acondicionado split en Santa Rosa"
+                       class="w-full p-2.5 rounded-xl border border-gray-300 text-xs outline-none focus:border-slate-800 bg-white" />
+            </div>
+
+            <div class="p-3 rounded-xl bg-slate-50 border border-dashed border-slate-300 flex flex-col items-center justify-center text-center space-y-2">
+                <span class="text-xs text-gray-600 font-medium">Subí una foto desde tu galería o computadora (máx. 5 MB)</span>
+                <label class="px-4 py-2 bg-amber-500 hover:bg-amber-600 text-slate-950 font-extrabold rounded-xl text-xs cursor-pointer shadow-sm active:scale-95 transition-all">
+                    <span>@(procesando ? "Subiendo imagen..." : "📁 Seleccionar Imagen y Publicar")</span>
+                    <InputFile OnChange="SubirTrabajoDesdeDispositivo" accept="image/*" class="hidden" disabled="@procesando" />
+                </label>
+            </div>
+
+            <div class="pt-1 border-t border-gray-100 space-y-1.5">
+                <label class="block text-[11px] font-semibold text-gray-500">O pegar enlace directo de imagen (URL)</label>
+                <div class="flex gap-2">
+                    <input type="url"
+                           @bind="urlImagenManual"
+                           placeholder="https://ejemplo.com/trabajo.jpg"
+                           class="flex-1 p-2 rounded-xl border border-gray-300 text-xs outline-none focus:border-slate-800 bg-white" />
+                    <button type="button"
+                            disabled="@(procesando || string.IsNullOrWhiteSpace(urlImagenManual))"
+                            @onclick="AgregarTrabajoPorUrlAsync"
+                            class="px-3.5 py-2 bg-slate-900 text-amber-400 font-extrabold rounded-xl text-xs disabled:opacity-50">
+                        Publicar
+                    </button>
+                </div>
+            </div>
+
+            @if (!string.IsNullOrEmpty(mensaje))
+            {
+                <div class="p-2.5 rounded-xl text-xs font-semibold @(exito ? "bg-emerald-50 text-emerald-700 border border-emerald-200" : "bg-red-50 text-red-600 border border-red-200")">
+                    @mensaje
+                </div>
+            }
+        </div>
+
+        <!-- Galería actual -->
+        <div class="pb-6">
+            <div class="flex items-center justify-between mb-2.5">
+                <h2 class="text-sm font-extrabold text-gray-800">Galería Publicada (@fotos.Count)</h2>
+            </div>
+
+            @if (cargando)
+            {
+                <div class="flex flex-col justify-center items-center py-12 bg-white rounded-2xl border border-gray-100">
+                    <div class="animate-spin rounded-full h-8 w-8 border-b-2 border-slate-800 mb-2"></div>
+                    <span class="text-gray-500 text-xs">Cargando tu galería...</span>
+                </div>
+            }
+            else if (fotos.Count == 0)
+            {
+                <div class="bg-white p-6 rounded-2xl text-center shadow-sm border border-gray-200">
+                    <span class="text-3xl block mb-2">🖼️</span>
+                    <p class="text-gray-800 text-sm font-bold mb-1">Todavía no subiste fotos de trabajos</p>
+                    <p class="text-gray-500 text-xs">Los profesionales con fotos reales de sus trabajos reciben más consultas.</p>
+                </div>
+            }
+            else
+            {
+                <div class="grid grid-cols-2 gap-3">
+                    @foreach (var f in fotos)
+                    {
+                        <div class="bg-white rounded-2xl overflow-hidden shadow-sm border border-gray-200 flex flex-col justify-between">
+                            <div>
+                                <img src="@f.ImagenUrl"
+                                     alt="@f.Descripcion"
+                                     class="w-full h-32 object-cover bg-slate-100" />
+                                <div class="p-2.5">
+                                    <p class="text-xs font-bold text-gray-800 line-clamp-2">
+                                        @(string.IsNullOrWhiteSpace(f.Descripcion) ? "Trabajo realizado" : f.Descripcion)
+                                    </p>
+                                    <span class="text-[10px] text-gray-400">@f.FechaCarga.ToString("dd/MM/yyyy")</span>
+                                </div>
+                            </div>
+
+                            <div class="px-2.5 pb-2.5">
+                                <button type="button"
+                                        disabled="@procesando"
+                                        @onclick="() => EliminarFotoAsync(f.IdFoto)"
+                                        class="w-full py-1.5 rounded-lg bg-red-50 hover:bg-red-100 text-red-600 border border-red-200 text-[11px] font-bold disabled:opacity-50">
+                                    Eliminar foto
+                                </button>
+                            </div>
+                        </div>
+                    }
+                </div>
+            }
+        </div>
+    </main>
+</div>
+
+@code {
+    private int? idUsuario;
+    private List<FotoPortfolioResponseDto> fotos = new();
+    private string descripcionNueva = string.Empty;
+    private string urlImagenManual = string.Empty;
+
+    private bool cargando = true;
+    private bool procesando = false;
+    private bool exito = false;
+    private string? mensaje;
+
+    protected override async Task OnInitializedAsync()
+    {
+        idUsuario = await AuthService.ObtenerIdUsuarioAsync();
+        await RecargarFotosAsync();
+    }
+
+    private async Task RecargarFotosAsync()
+    {
+        cargando = true;
+        if (idUsuario.HasValue)
+        {
+            fotos = await ProfesionalService.ObtenerFotosTrabajosAsync(idUsuario.Value);
+        }
+        cargando = false;
+    }
+
+    private async Task SubirTrabajoDesdeDispositivo(InputFileChangeEventArgs e)
+    {
+        if (e.File == null)
+            return;
+
+        procesando = true;
+        mensaje = null;
+
+        try
+        {
+            await using var stream = e.File.OpenReadStream(maxAllowedSize: 5 * 1024 * 1024);
+            var subida = await ProfesionalService.SubirArchivoImagenAsync(stream, e.File.Name, e.File.ContentType);
+
+            if (!subida.Exito || string.IsNullOrWhiteSpace(subida.Url))
+            {
+                exito = false;
+                mensaje = subida.Mensaje;
+                procesando = false;
+                return;
+            }
+
+            var res = await ProfesionalService.AgregarFotoTrabajoAsync(subida.Url, descripcionNueva);
+            exito = res.Exito;
+            mensaje = res.Mensaje;
+
+            if (res.Exito)
+            {
+                descripcionNueva = string.Empty;
+                await RecargarFotosAsync();
+            }
+        }
+        catch (Exception ex)
+        {
+            exito = false;
+            mensaje = "La imagen supera los 5 MB o no pudo leerse: " + ex.Message;
+        }
+
+        procesando = false;
+    }
+
+    private async Task AgregarTrabajoPorUrlAsync()
+    {
+        if (string.IsNullOrWhiteSpace(urlImagenManual))
+            return;
+
+        procesando = true;
+        mensaje = null;
+
+        var res = await ProfesionalService.AgregarFotoTrabajoAsync(urlImagenManual.Trim(), descripcionNueva);
+        procesando = false;
+        exito = res.Exito;
+        mensaje = res.Mensaje;
+
+        if (res.Exito)
+        {
+            urlImagenManual = string.Empty;
+            descripcionNueva = string.Empty;
+            await RecargarFotosAsync();
+        }
+    }
+
+    private async Task EliminarFotoAsync(int idFoto)
+    {
+        procesando = true;
+        var ok = await ProfesionalService.EliminarFotoPortfolioAsync(idFoto);
+        if (ok)
+        {
+            await RecargarFotosAsync();
+        }
+        procesando = false;
+    }
+}
+

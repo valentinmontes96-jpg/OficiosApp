@@ -1,9 +1,11 @@
-﻿using Microsoft.Extensions.Logging;
+﻿using System.Security.Cryptography;
+using Microsoft.Extensions.Logging;
 using OficiosApp.Application.Interfaces;
 using OficiosApp.Domain.Entities;
 using OficiosApp.Domain.Interfaces;
 using OficiosApp.Shared.Dtos.Auth;
 using OficiosApp.Shared.Dtos.Auth.Login.Request;
+using OficiosApp.Shared.Dtos.Auth.Recuperacion;
 using OficiosApp.Shared.Dtos.Auth.Register.Request;
 using OficiosApp.Shared.Dtos.Base;
 
@@ -13,15 +15,18 @@ public class AuthService : IAuthService
 {
     private readonly IUnitOfWork _unitOfWork;
     private readonly ITokenService _tokenService;
+    private readonly IEmailService _emailService;
     private readonly ILogger<AuthService> _logger;
 
     public AuthService(
         IUnitOfWork unitOfWork,
         ITokenService tokenService,
+        IEmailService emailService,
         ILogger<AuthService> logger)
     {
         _unitOfWork = unitOfWork;
         _tokenService = tokenService;
+        _emailService = emailService;
         _logger = logger;
     }
 
@@ -121,6 +126,92 @@ public class AuthService : IAuthService
                 IdRol = usuario.IdRol,
                 Token = token
             }
+        };
+    }
+
+    public async Task<BaseResponse<string>> SolicitarRecuperacionClaveAsync(SolicitarRecuperacionDto dto)
+    {
+        const string mensajeGenerico = "Si el correo electrónico está registrado, enviamos un código de 6 dígitos válido por 15 minutos.";
+
+        var emailNormalizado = dto.Email.Trim().ToLower();
+        var usuarios = await _unitOfWork.Usuarios.ObtenerTodosAsync();
+        var usuario = usuarios.FirstOrDefault(u => u.Email.ToLower() == emailNormalizado && u.Activo);
+
+        // Respuesta uniforme para evitar enumeración de correos registrados
+        if (usuario == null)
+        {
+            _logger.LogInformation("Solicitud de recuperación para correo no registrado o inactivo: {Email}", emailNormalizado);
+            return new BaseResponse<string> { Success = true, Data = mensajeGenerico };
+        }
+
+        var codigo = RandomNumberGenerator.GetInt32(100000, 1000000).ToString();
+        usuario.CodigoRecuperacionHash = BCrypt.Net.BCrypt.HashPassword(codigo);
+        usuario.CodigoRecuperacionExpira = DateTime.UtcNow.AddMinutes(15);
+
+        _unitOfWork.Usuarios.Actualizar(usuario);
+        await _unitOfWork.GuardarCambiosAsync();
+
+        await _emailService.EnviarCodigoRecuperacionAsync(usuario.Email, usuario.Nombre, codigo);
+
+        return new BaseResponse<string>
+        {
+            Success = true,
+            Data = mensajeGenerico
+        };
+    }
+
+    public async Task<BaseResponse<bool>> RestablecerClaveAsync(RestablecerClaveDto dto)
+    {
+        var emailNormalizado = dto.Email.Trim().ToLower();
+        var usuarios = await _unitOfWork.Usuarios.ObtenerTodosAsync();
+        var usuario = usuarios.FirstOrDefault(u => u.Email.ToLower() == emailNormalizado && u.Activo);
+
+        if (usuario == null || string.IsNullOrWhiteSpace(usuario.CodigoRecuperacionHash) || !usuario.CodigoRecuperacionExpira.HasValue)
+        {
+            return new BaseResponse<bool>
+            {
+                Success = false,
+                ErrorMessage = "El código de verificación es inválido o ya fue utilizado."
+            };
+        }
+
+        if (usuario.CodigoRecuperacionExpira.Value < DateTime.UtcNow)
+        {
+            usuario.CodigoRecuperacionHash = null;
+            usuario.CodigoRecuperacionExpira = null;
+            _unitOfWork.Usuarios.Actualizar(usuario);
+            await _unitOfWork.GuardarCambiosAsync();
+
+            return new BaseResponse<bool>
+            {
+                Success = false,
+                ErrorMessage = "El código expiró (superó los 15 minutos). Solicitá uno nuevo."
+            };
+        }
+
+        if (!BCrypt.Net.BCrypt.Verify(dto.Codigo.Trim(), usuario.CodigoRecuperacionHash))
+        {
+            _logger.LogWarning("Código OTP incorrecto en recuperación de clave para usuario ID {IdUsuario}", usuario.IdUsuario);
+            return new BaseResponse<bool>
+            {
+                Success = false,
+                ErrorMessage = "El código ingresado no es correcto."
+            };
+        }
+
+        usuario.PasswordHash = BCrypt.Net.BCrypt.HashPassword(dto.NuevaPassword);
+        usuario.CodigoRecuperacionHash = null;
+        usuario.CodigoRecuperacionExpira = null;
+
+        _unitOfWork.Usuarios.Actualizar(usuario);
+        await _unitOfWork.GuardarCambiosAsync();
+
+        _logger.LogInformation("Contraseña restablecida correctamente para el usuario ID {IdUsuario}", usuario.IdUsuario);
+
+        return new BaseResponse<bool>
+        {
+            Success = true,
+            Data = true
         };
     }
 

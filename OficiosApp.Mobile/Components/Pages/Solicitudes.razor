@@ -3,6 +3,7 @@
 @using OficiosApp.Shared.Dtos.Citas
 @using OficiosApp.Shared.Dtos.Citas.Response
 @using OficiosApp.Shared.Dtos.Profesionales
+@using OficiosApp.Shared.Dtos.Resenas
 @using OficiosApp.Mobile.Services
 @inject ICitaMobileService CitaService
 @inject IProfesionalMobileService ProfesionalService
@@ -116,10 +117,32 @@
                                     @(!string.IsNullOrWhiteSpace(cita.EmailProfesional) ? $"✉️ {cita.EmailProfesional}" : "")
                                 </p>
                             }
+                            @if (!string.IsNullOrWhiteSpace(cita.LocalidadServicio))
+                            {
+                                <p class="text-xs font-bold text-blue-700 mt-1">
+                                    🏙️ Localidad: @cita.LocalidadServicio
+                                </p>
+                            }
                             <p class="text-xs text-gray-500 mt-0.5">
-                                📍 Dirección: @cita.DireccionServicio
+                                📍 Dirección: @cita.CalleServicio
                             </p>
                         </div>
+
+                        @if (cita.IdEstadoCita == 4 && resenasPorCita.TryGetValue(cita.IdCita, out var resenaExistente))
+                        {
+                            <div class="p-2.5 rounded-xl bg-amber-50 border border-amber-200 text-xs space-y-0.5">
+                                <div class="flex items-center justify-between">
+                                    <span class="font-bold text-amber-900">Tu calificación</span>
+                                    <span class="font-extrabold text-amber-500">
+                                        @(new string('★', resenaExistente.Puntuacion))@(new string('☆', Math.Max(0, 5 - resenaExistente.Puntuacion))) (@resenaExistente.Puntuacion/5)
+                                    </span>
+                                </div>
+                                @if (!string.IsNullOrWhiteSpace(resenaExistente.Comentario))
+                                {
+                                    <p class="text-[11px] text-amber-800 italic">"@resenaExistente.Comentario"</p>
+                                }
+                            </div>
+                        }
 
                         <div class="pt-2.5 border-t border-gray-100 flex items-center justify-between gap-2">
                             <span class="text-[11px] text-gray-500 font-medium">
@@ -132,6 +155,15 @@
                                         class="px-3 py-1.5 rounded-lg border border-gray-200 bg-slate-50 text-gray-700 text-xs font-bold hover:bg-gray-100">
                                     Ver Detalle
                                 </button>
+
+                                @if (cita.IdEstadoCita == 4 && !resenasPorCita.ContainsKey(cita.IdCita))
+                                {
+                                    <button type="button"
+                                            @onclick="() => AbrirModalCalificacion(cita)"
+                                            class="px-3 py-1.5 rounded-lg bg-amber-500 hover:bg-amber-600 text-slate-950 text-xs font-extrabold shadow-sm active:scale-95 transition-all">
+                                        ⭐ Calificar
+                                    </button>
+                                }
 
                                 @if (cita.IdEstadoCita == 1 || cita.IdEstadoCita == 2)
                                 {
@@ -178,7 +210,11 @@
                         <p><strong>Teléfono:</strong> @citaSeleccionada.TelefonoProfesional</p>
                     }
                     <p><strong>Fecha pactada:</strong> @citaSeleccionada.FechaServicioPactada.ToString("dd/MM/yyyy HH:mm") hs</p>
-                    <p><strong>Dirección:</strong> @citaSeleccionada.DireccionServicio</p>
+                    @if (!string.IsNullOrWhiteSpace(citaSeleccionada.LocalidadServicio))
+                    {
+                        <p><strong>Localidad:</strong> @citaSeleccionada.LocalidadServicio</p>
+                    }
+                    <p><strong>Dirección:</strong> @citaSeleccionada.CalleServicio</p>
                     <p><strong>Trabajo:</strong> @citaSeleccionada.DescripcionProblema</p>
                 </div>
 
@@ -226,6 +262,73 @@
             </div>
         </div>
     }
+
+    <!-- Modal para Calificar al Profesional -->
+    @if (citaACalificar != null)
+    {
+        <div class="fixed inset-0 bg-black/50 z-50 flex items-end sm:items-center justify-center p-3">
+            <div class="bg-white w-full max-w-md rounded-2xl p-4 shadow-xl space-y-3.5">
+                <div class="flex items-center justify-between border-b border-gray-100 pb-2.5">
+                    <div>
+                        <h3 class="text-sm font-extrabold text-gray-900">Calificar a @ResolverNombreProfesional(citaACalificar)</h3>
+                        <span class="text-[11px] text-gray-500">@citaACalificar.DescripcionProblema</span>
+                    </div>
+                    <button type="button"
+                            @onclick="CerrarModalCalificacion"
+                            class="p-1.5 text-gray-400 hover:text-gray-700 font-bold text-sm">
+                        ✕
+                    </button>
+                </div>
+
+                <div class="text-center space-y-1.5 py-1">
+                    <span class="block text-xs font-bold text-gray-700">¿Cómo fue tu experiencia?</span>
+                    <div class="flex items-center justify-center gap-2">
+                        @for (byte estrella = 1; estrella <= 5; estrella++)
+                        {
+                            var valor = estrella;
+                            <button type="button"
+                                    @onclick="() => puntuacionSeleccionada = valor"
+                                    class="text-3xl transition-transform active:scale-90 @(valor <= puntuacionSeleccionada ? "text-amber-400" : "text-gray-300")">
+                                ★
+                            </button>
+                        }
+                    </div>
+                    <span class="block text-xs font-extrabold text-amber-600">@DescripcionPuntuacion(puntuacionSeleccionada)</span>
+                </div>
+
+                <div>
+                    <label class="block text-xs font-semibold text-gray-600 mb-1">Comentario (opcional)</label>
+                    <textarea rows="3"
+                              maxlength="500"
+                              @bind="comentarioResena"
+                              placeholder="Contá cómo fue la puntualidad, atención y calidad del trabajo..."
+                              class="w-full p-2.5 rounded-xl border border-gray-300 text-xs outline-none focus:border-amber-500 bg-white"></textarea>
+                </div>
+
+                @if (!string.IsNullOrEmpty(mensajeResena))
+                {
+                    <div class="p-2.5 rounded-xl text-xs font-semibold @(exitoResena ? "bg-emerald-50 text-emerald-700 border border-emerald-200" : "bg-red-50 text-red-600 border border-red-200")">
+                        @mensajeResena
+                    </div>
+                }
+
+                <div class="grid grid-cols-2 gap-2 pt-1">
+                    <button type="button"
+                            disabled="@enviandoResena"
+                            @onclick="CerrarModalCalificacion"
+                            class="py-2.5 bg-gray-100 text-gray-700 rounded-xl text-xs font-bold">
+                        Cancelar
+                    </button>
+                    <button type="button"
+                            disabled="@enviandoResena"
+                            @onclick="EnviarCalificacionAsync"
+                            class="py-2.5 bg-amber-500 hover:bg-amber-600 text-slate-950 rounded-xl text-xs font-extrabold disabled:opacity-50">
+                        @(enviandoResena ? "Enviando..." : "Enviar Calificación")
+                    </button>
+                </div>
+            </div>
+        </div>
+    }
 </div>
 
 @code {
@@ -239,6 +342,14 @@
     private CitaResponseDto? citaSeleccionada;
     private List<HistorialEstadoCitaResponseDto> historialCita = new();
     private bool cargandoHistorial = false;
+
+    private Dictionary<int, ResenaResponseDto> resenasPorCita = new();
+    private CitaResponseDto? citaACalificar;
+    private byte puntuacionSeleccionada = 5;
+    private string comentarioResena = string.Empty;
+    private bool enviandoResena = false;
+    private bool exitoResena = false;
+    private string? mensajeResena;
 
     private List<CitaResponseDto> CitasEnCurso =>
         citas.Where(c => c.IdEstadoCita == 1 || c.IdEstadoCita == 2).ToList();
@@ -275,8 +386,78 @@
 
         citas = await tareaCitas;
         profesionales = await tareaPros;
+
+        resenasPorCita.Clear();
+        var completadas = citas.Where(c => c.IdEstadoCita == 4).ToList();
+        foreach (var comp in completadas)
+        {
+            var res = await CitaService.ObtenerResenaPorCitaAsync(comp.IdCita);
+            if (res != null)
+            {
+                resenasPorCita[comp.IdCita] = res;
+            }
+        }
+
         cargando = false;
     }
+
+    private void AbrirModalCalificacion(CitaResponseDto cita)
+    {
+        citaACalificar = cita;
+        puntuacionSeleccionada = 5;
+        comentarioResena = string.Empty;
+        mensajeResena = null;
+        exitoResena = false;
+    }
+
+    private void CerrarModalCalificacion()
+    {
+        citaACalificar = null;
+        mensajeResena = null;
+    }
+
+    private async Task EnviarCalificacionAsync()
+    {
+        if (citaACalificar == null)
+            return;
+
+        enviandoResena = true;
+        mensajeResena = null;
+
+        var dto = new CrearResenaDto
+        {
+            IdCita = citaACalificar.IdCita,
+            Puntuacion = puntuacionSeleccionada,
+            Comentario = string.IsNullOrWhiteSpace(comentarioResena) ? null : comentarioResena.Trim()
+        };
+
+        var (exito, mensaje) = await CitaService.CrearResenaAsync(dto);
+        enviandoResena = false;
+        exitoResena = exito;
+        mensajeResena = mensaje;
+
+        if (exito)
+        {
+            resenasPorCita[citaACalificar.IdCita] = new ResenaResponseDto
+            {
+                IdCita = citaACalificar.IdCita,
+                Puntuacion = dto.Puntuacion,
+                Comentario = dto.Comentario,
+                FechaCreacion = DateTime.Now
+            };
+            await Task.Delay(700);
+            CerrarModalCalificacion();
+        }
+    }
+
+    private static string DescripcionPuntuacion(byte p) => p switch
+    {
+        1 => "1/5 · Muy malo",
+        2 => "2/5 · Regular",
+        3 => "3/5 · Bueno",
+        4 => "4/5 · Muy bueno",
+        _ => "5/5 · ¡Excelente trabajo!"
+    };
 
     private async Task CancelarCitaCliente(int idCita)
     {

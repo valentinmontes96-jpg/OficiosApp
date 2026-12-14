@@ -39,6 +39,11 @@ public class Usuario
     [Required]
     public DateTime FechaRegistro { get; set; } = DateTime.UtcNow;
 
+    [MaxLength(255)]
+    public string? CodigoRecuperacionHash { get; set; }
+
+    public DateTime? CodigoRecuperacionExpira { get; set; }
+
     // Propiedades de navegación
     [ForeignKey(nameof(IdRol))]
     public virtual Rol Rol { get; set; } = null!;

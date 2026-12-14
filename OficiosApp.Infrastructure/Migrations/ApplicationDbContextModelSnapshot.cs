@@ -16,7 +16,7 @@ namespace OficiosApp.Infrastructure.Migrations
         {
 #pragma warning disable 612, 618
             modelBuilder
-                .HasAnnotation("ProductVersion", "10.0.14")
+                .HasAnnotation("ProductVersion", "10.0.16")
                 .HasAnnotation("Relational:MaxIdentifierLength", 64);
 
             modelBuilder.Entity("OficiosApp.Domain.Entities.Categoria", b =>
@@ -445,6 +445,13 @@ namespace OficiosApp.Infrastructure.Migrations
                         .IsRequired()
                         .HasMaxLength(100)
                         .HasColumnType("varchar(100)");
+
+                    b.Property<DateTime?>("CodigoRecuperacionExpira")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<string>("CodigoRecuperacionHash")
+                        .HasMaxLength(255)
+                        .HasColumnType("varchar(255)");
 
                     b.Property<string>("Email")
                         .IsRequired()

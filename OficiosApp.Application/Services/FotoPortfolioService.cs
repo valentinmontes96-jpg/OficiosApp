@@ -10,6 +10,8 @@ namespace OficiosApp.Application.Services;
 
 public class FotoPortfolioService : IFotoPortfolioService
 {
+    public const string TagFotoPerfil = "[PERFIL]";
+
     private readonly IUnitOfWork _unitOfWork;
     private readonly ILogger<FotoPortfolioService> _logger;
 
@@ -50,13 +52,37 @@ public class FotoPortfolioService : IFotoPortfolioService
     {
         var profesional = await _unitOfWork.Profesionales.ObtenerPorIdAsync(idUsuarioProfesional);
         if (profesional == null)
-            return new BaseResponse<FotoPortfolioResponseDto> { Success = false, ErrorMessage = "El profesional no existe." };
+        {
+            await _unitOfWork.Profesionales.AgregarAsync(new Profesional
+            {
+                IdUsuario = idUsuarioProfesional,
+                UltimaActualizacionDisponibilidad = DateTime.UtcNow
+            });
+            await _unitOfWork.GuardarCambiosAsync();
+        }
+
+        var descripcionLimpia = dto.Descripcion?.Trim();
+
+        // Si se está actualizando la foto de perfil, reemplazar la anterior
+        if (string.Equals(descripcionLimpia, TagFotoPerfil, StringComparison.OrdinalIgnoreCase))
+        {
+            var previasPerfil = await _unitOfWork.FotosPortfolio.BuscarAsync(f =>
+                f.IdUsuarioProfesional == idUsuarioProfesional &&
+                f.Descripcion == TagFotoPerfil);
+
+            foreach (var previa in previasPerfil)
+            {
+                _unitOfWork.FotosPortfolio.Eliminar(previa);
+            }
+        }
 
         var nuevaFoto = new FotoPortfolio
         {
             IdUsuarioProfesional = idUsuarioProfesional,
             ImagenUrl = dto.ImagenUrl.Trim(),
-            Descripcion = dto.Descripcion?.Trim(),
+            Descripcion = string.Equals(descripcionLimpia, TagFotoPerfil, StringComparison.OrdinalIgnoreCase)
+                ? TagFotoPerfil
+                : descripcionLimpia,
             FechaCarga = DateTime.UtcNow
         };
 

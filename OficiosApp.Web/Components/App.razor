@@ -19,6 +19,30 @@
     <ReconnectModal />
     <script src="@Assets["_framework/blazor.web.js"]"></script>
     <script src="_content/MudBlazor/MudBlazor.min.js"></script>
+    <script>
+        window.oficiosWebTema = {
+            aplicar: function (claro) {
+                document.documentElement.classList.toggle('light-theme', !!claro);
+                document.body.classList.toggle('light-theme', !!claro);
+                try { localStorage.setItem('oficios_web_theme', claro ? 'light' : 'dark'); } catch (e) { }
+            },
+            esClaro: function () {
+                return document.documentElement.classList.contains('light-theme');
+            },
+            alternar: function () {
+                var nuevo = !this.esClaro();
+                this.aplicar(nuevo);
+                return nuevo;
+            }
+        };
+        (function () {
+            try {
+                if (localStorage.getItem('oficios_web_theme') === 'light') {
+                    window.oficiosWebTema.aplicar(true);
+                }
+            } catch (e) { }
+        })();
+    </script>
 </body>
 
 </html>

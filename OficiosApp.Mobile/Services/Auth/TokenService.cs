@@ -1,5 +1,7 @@
 ﻿using System.Text.Json;
 
+namespace OficiosApp.Mobile.Services.Auth;
+
 // Services/ITokenStorage.cs
 public interface ITokenStorage
 {

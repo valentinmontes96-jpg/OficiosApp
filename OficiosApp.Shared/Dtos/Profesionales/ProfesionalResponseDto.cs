@@ -13,6 +13,10 @@ public class ProfesionalResponseDto
     public bool DisponibleUrgencia { get; set; }
     public DateTime? UltimaActualizacionDisponibilidad { get; set; }
 
+    public string? FotoPerfilUrl { get; set; }
+    public double? PromedioCalificacion { get; set; }
+    public int TotalResenas { get; set; }
+
     // Listas simples con los IDs de sus categorías y zonas asignadas
     public List<int> IdsCategorias { get; set; } = new();
     public List<int> IdsZonas { get; set; } = new();

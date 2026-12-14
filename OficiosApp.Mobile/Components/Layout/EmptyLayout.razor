@@ -1,5 +1,40 @@
 @inherits LayoutComponentBase
+@inject IJSRuntime JS
 
-<div class="h-screen w-full bg-gray-100 overflow-hidden">
+<div class="h-screen w-full bg-gray-100 overflow-hidden relative">
+    <button type="button"
+            @onclick="AlternarTema"
+            class="fixed top-3 right-3 z-50 px-3 py-1.5 rounded-full bg-white border border-gray-200 shadow-sm text-xs font-bold text-gray-700 flex items-center gap-1.5 active:scale-95 transition-all"
+            title="Cambiar tema">
+        <span>@(esOscuro ? "☀️" : "🌙")</span>
+        <span>@(esOscuro ? "Claro" : "Oscuro")</span>
+    </button>
+
     @Body
 </div>
+
+@code {
+    private bool esOscuro;
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender)
+        {
+            try
+            {
+                esOscuro = await JS.InvokeAsync<bool>("oficiosTema.esOscuro");
+                StateHasChanged();
+            }
+            catch { }
+        }
+    }
+
+    private async Task AlternarTema()
+    {
+        try
+        {
+            esOscuro = await JS.InvokeAsync<bool>("oficiosTema.alternar");
+        }
+        catch { }
+    }
+}

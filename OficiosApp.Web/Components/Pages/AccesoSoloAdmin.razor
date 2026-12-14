@@ -1,0 +1,160 @@
+@page "/solo-movil"
+@rendermode @(new InteractiveServerRenderMode(prerender: false))
+@using System.Security.Claims
+@using Microsoft.AspNetCore.Components.Authorization
+@using OficiosApp.Web.Services
+@using MudBlazor
+@inject AuthenticationStateProvider AuthStateProvider
+@inject NavigationManager Navigation
+
+<PageTitle>Acceso Exclusivo Administradores — OficiosApp</PageTitle>
+
+<MudThemeProvider Theme="AdminTheme" IsDarkMode="true" />
+
+<div class="minimal-auth-bg d-flex align-center justify-center px-4 py-8">
+    <MudPaper Class="pa-8 auth-card rounded-xl text-center" Elevation="0" Outlined="true" Style="width: 100%; max-width: 500px;">
+
+        <MudStack AlignItems="AlignItems.Center" Spacing="2" Class="mb-6">
+            <div class="icon-badge mb-2">
+                <MudIcon Icon="@Icons.Material.Rounded.Smartphone" Size="Size.Large" Style="color: #f59e0b;" />
+            </div>
+
+            <MudText Typo="Typo.overline" Style="color: #f59e0b; letter-spacing: 2px; font-weight: 700;">
+                Portal de Administración Web
+            </MudText>
+
+            <MudText Typo="Typo.h4" Style="font-weight: 800; letter-spacing: -0.5px; color: #f8fafc;">
+                Sección exclusiva para Administradores
+            </MudText>
+
+            @if (!string.IsNullOrWhiteSpace(nombreUsuario))
+            {
+                <MudChip T="string"
+                         Size="Size.Small"
+                         Style="background-color: rgba(245, 158, 11, 0.12); color: #fbbf24; border: 1px solid rgba(245, 158, 11, 0.3); font-weight: 600;">
+                    @nombreUsuario · Rol: @nombreRol
+                </MudChip>
+            }
+        </MudStack>
+
+        <MudPaper Class="pa-5 mb-6 rounded-xl text-start" Elevation="0" Style="background-color: #0f172a; border: 1px solid #1e293b;">
+            <MudStack Spacing="2">
+                <MudText Typo="Typo.body2" Style="color: #e2e8f0; line-height: 1.6;">
+                    Este sitio web funciona como el <strong>Backoffice Administrativo</strong> de OficiosApp (gestión de cuentas, roles, oficios y ciudades de cobertura).
+                </MudText>
+                <MudText Typo="Typo.body2" Style="color: #94a3b8; line-height: 1.6;">
+                    @if (esProfesional)
+                    {
+                        <span>Como <strong style="color: #fbbf24;">Profesional</strong>, podés gestionar tus solicitudes, horarios, ciudades, portfolio y contratar otros servicios desde la <strong>App Móvil de OficiosApp</strong> con tu misma cuenta.</span>
+                    }
+                    else
+                    {
+                        <span>Como <strong style="color: #38bdf8;">Cliente</strong>, podés buscar profesionales, consultar urgencias 24/7, agendar citas y calificar trabajos desde la <strong>App Móvil de OficiosApp</strong> con tu misma cuenta.</span>
+                    }
+                </MudText>
+            </MudStack>
+        </MudPaper>
+
+        <MudStack Row="true" Justify="Justify.Center" Spacing="2" Class="mb-6 flex-wrap">
+            <MudChip T="string" Icon="@Icons.Material.Rounded.PhoneAndroid" Size="Size.Small" Style="background-color: #1e293b; color: #cbd5e1;">
+                Android
+            </MudChip>
+            <MudChip T="string" Icon="@Icons.Material.Rounded.LaptopWindows" Size="Size.Small" Style="background-color: #1e293b; color: #cbd5e1;">
+                Windows App
+            </MudChip>
+        </MudStack>
+
+        <MudButton Variant="Variant.Filled"
+                   Color="Color.Warning"
+                   FullWidth="true"
+                   StartIcon="@Icons.Material.Rounded.Logout"
+                   OnClick="CerrarSesionYVolver"
+                   Class="py-2.5"
+                   Style="border-radius: 10px; font-weight: 700; text-transform: none; color: #05080f;">
+            Cerrar sesión y volver al Login
+        </MudButton>
+
+    </MudPaper>
+</div>
+
+<style>
+    body {
+        background-color: #05080f;
+        color: #f8fafc;
+    }
+
+    .minimal-auth-bg {
+        background-color: #05080f;
+        min-height: 100vh;
+    }
+
+    .auth-card {
+        background-color: #0b0f19 !important;
+        border-color: #1e293b !important;
+        box-shadow: 0 20px 40px -15px rgba(0, 0, 0, 0.7) !important;
+    }
+
+    .icon-badge {
+        width: 64px;
+        height: 64px;
+        border-radius: 18px;
+        background: linear-gradient(135deg, #1e293b, #0f172a);
+        border: 1px solid #334155;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+    }
+</style>
+
+@code {
+    private MudTheme AdminTheme = new MudTheme()
+    {
+        PaletteDark = new PaletteDark()
+        {
+            Primary = "#f59e0b",
+            Warning = "#f59e0b",
+            Background = "#05080f",
+            Surface = "#0b0f19",
+            TextPrimary = "#ffffff",
+            TextSecondary = "#e2e8f0"
+        }
+    };
+
+    private string? nombreUsuario;
+    private string nombreRol = "Cliente / Profesional";
+    private bool esProfesional = false;
+
+    protected override async Task OnInitializedAsync()
+    {
+        var authState = await AuthStateProvider.GetAuthenticationStateAsync();
+        var user = authState.User;
+
+        if (user.Identity?.IsAuthenticated == true)
+        {
+            var idRol = user.FindFirst("IdRol")?.Value;
+            if (idRol == "1")
+            {
+                Navigation.NavigateTo("/admin", replace: true);
+                return;
+            }
+
+            nombreUsuario = user.FindFirst(ClaimTypes.Name)?.Value
+                ?? user.FindFirst("unique_name")?.Value
+                ?? user.FindFirst(ClaimTypes.Email)?.Value;
+
+            esProfesional = idRol == "3";
+            nombreRol = esProfesional ? "Profesional" : "Cliente";
+        }
+    }
+
+    private async Task CerrarSesionYVolver()
+    {
+        if (AuthStateProvider is CustomAuthStateProvider customAuth)
+        {
+            await customAuth.UpdateAuthenticationState(null);
+        }
+
+        Navigation.NavigateTo("/login", replace: true);
+    }
+}
+

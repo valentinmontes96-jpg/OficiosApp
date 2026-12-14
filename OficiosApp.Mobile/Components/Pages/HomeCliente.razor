@@ -8,6 +8,7 @@
 @inject IAuthService AuthService
 @inject IUbicacionService Ubicacion
 @inject IModoUsuarioService ModoUsuario
+@inject IJSRuntime JS
 @inject NavigationManager Nav
 
 <div class="h-full flex flex-col bg-slate-50">
@@ -27,14 +28,23 @@
             }
         </div>
 
-        <button type="button"
-                @onclick="CerrarSesion"
-                class="p-2 text-white hover:bg-blue-700 active:bg-blue-800 rounded-lg transition-colors flex items-center justify-center"
-                title="Cerrar sesión">
-            <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6 pointer-events-none" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
-                <path stroke-linecap="round" stroke-linejoin="round" d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1" />
-            </svg>
-        </button>
+        <div class="flex items-center gap-1">
+            <button type="button"
+                    @onclick="AlternarTema"
+                    class="p-2 text-white hover:bg-blue-700 active:bg-blue-800 rounded-lg transition-colors flex items-center justify-center text-base"
+                    title="@(esOscuro ? "Cambiar a modo claro" : "Cambiar a modo oscuro")">
+                @(esOscuro ? "☀️" : "🌙")
+            </button>
+
+            <button type="button"
+                    @onclick="CerrarSesion"
+                    class="p-2 text-white hover:bg-blue-700 active:bg-blue-800 rounded-lg transition-colors flex items-center justify-center"
+                    title="Cerrar sesión">
+                <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6 pointer-events-none" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1" />
+                </svg>
+            </button>
+        </div>
     </header>
 
     <!-- Contenido desplazable -->
@@ -177,6 +187,7 @@
     private string? nombreUsuario;
     private int? idUsuarioActual;
     private bool esProfesional = false;
+    private bool esOscuro = false;
     private bool cargando = true;
 
     private int idZonaFiltro
@@ -205,6 +216,28 @@
         idUsuarioActual = await AuthService.ObtenerIdUsuarioAsync();
         nombreUsuario = await AuthService.ObtenerNombreUsuarioAsync();
         await CargarDatosAsync();
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender)
+        {
+            try
+            {
+                esOscuro = await JS.InvokeAsync<bool>("oficiosTema.esOscuro");
+                StateHasChanged();
+            }
+            catch { }
+        }
+    }
+
+    private async Task AlternarTema()
+    {
+        try
+        {
+            esOscuro = await JS.InvokeAsync<bool>("oficiosTema.alternar");
+        }
+        catch { }
     }
 
     private void VolverAPanelProfesional()
@@ -260,7 +293,7 @@
 
     private async Task CerrarSesion()
     {
-        ModoUsuario.ActivarModoProfesional();
+        ModoUsuario.LimpiarSesion();
         await AuthService.LogoutAsync();
         Nav.NavigateTo("/", replace: true);
     }

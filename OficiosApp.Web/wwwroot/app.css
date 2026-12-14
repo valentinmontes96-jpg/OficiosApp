@@ -409,3 +409,187 @@ main {
     color: #f87171;
     border: 1px solid rgba(239, 68, 68, 0.35);
 }
+
+/* ========================================================
+   5. BOTÓN FLOTANTE DE TEMA Y MODO CLARO GLOBAL (WEB)
+   ======================================================== */
+.web-theme-toggle {
+    position: fixed;
+    right: 20px;
+    bottom: 20px;
+    z-index: 1400;
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 9px 15px;
+    border-radius: 999px;
+    background-color: #1e293b;
+    color: #f8fafc;
+    border: 1px solid #475569;
+    font-size: 0.82rem;
+    font-weight: 700;
+    cursor: pointer;
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+    transition: all 0.2s ease;
+}
+
+    .web-theme-toggle:hover {
+        border-color: #f59e0b;
+        color: #fbbf24;
+        transform: translateY(-2px);
+    }
+
+html.light-theme,
+body.light-theme {
+    color-scheme: light;
+    --bg-main: #f8fafc;
+    --surface-card: #ffffff;
+    --surface-input: #ffffff;
+    --border-subtle: #cbd5e1;
+    --border-slate: #94a3b8;
+    --text-main: #0f172a;
+    --text-muted: #475569;
+    background-color: #f8fafc !important;
+    color: #0f172a !important;
+}
+
+html.light-theme .web-theme-toggle {
+    background-color: #0f172a;
+    color: #f8fafc;
+    border-color: #334155;
+    box-shadow: 0 8px 24px rgba(15, 23, 42, 0.22);
+}
+
+html.light-theme .minimal-bg,
+html.light-theme .minimal-auth-bg,
+html.light-theme .page,
+html.light-theme main {
+    background-color: #f8fafc !important;
+    color: #0f172a !important;
+}
+
+html.light-theme .auth-card,
+html.light-theme .stat-card,
+html.light-theme .module-card,
+html.light-theme .filter-bar,
+html.light-theme .users-table,
+html.light-theme .modal-paper,
+html.light-theme .minimal-card,
+html.light-theme .mud-paper,
+html.light-theme .mud-table,
+html.light-theme .mud-table-container,
+html.light-theme .mud-popover-open {
+    background-color: #ffffff !important;
+    border-color: #cbd5e1 !important;
+    color: #0f172a !important;
+    box-shadow: 0 4px 16px rgba(15, 23, 42, 0.06) !important;
+}
+
+html.light-theme .module-card:hover {
+    background-color: #fffbeb !important;
+    border-color: #f59e0b !important;
+}
+
+html.light-theme .module-icon-wrapper,
+html.light-theme .auth-icon-wrapper,
+html.light-theme .icon-badge {
+    background: #f1f5f9 !important;
+    border-color: #cbd5e1 !important;
+}
+
+html.light-theme .users-table .mud-table-head .mud-table-cell,
+html.light-theme .mud-table-head .mud-table-cell {
+    background-color: #f1f5f9 !important;
+    color: #334155 !important;
+    border-bottom-color: #cbd5e1 !important;
+}
+
+html.light-theme .users-table .mud-table-body .mud-table-cell,
+html.light-theme .mud-table-body .mud-table-cell {
+    color: #0f172a !important;
+    border-bottom-color: #e2e8f0 !important;
+}
+
+html.light-theme .users-table .mud-table-row:hover,
+html.light-theme .mud-table-row:hover {
+    background-color: #f8fafc !important;
+}
+
+html.light-theme .id-badge {
+    background-color: #f1f5f9 !important;
+    border-color: #cbd5e1 !important;
+    color: #334155 !important;
+}
+
+/* Textos claros inline usados en páginas oscuras */
+html.light-theme .mud-typography-h3,
+html.light-theme .mud-typography-h4,
+html.light-theme .mud-typography-h5,
+html.light-theme .mud-typography-h6,
+html.light-theme .mud-typography-body1,
+html.light-theme .mud-typography-body2,
+html.light-theme .text-white {
+    color: #0f172a !important;
+}
+
+html.light-theme .mud-typography-subtitle1,
+html.light-theme .mud-typography-caption {
+    color: #475569 !important;
+}
+
+html.light-theme .mud-typography-overline {
+    color: #d97706 !important;
+}
+
+html.light-theme .mud-alert-filled-error .mud-alert-message,
+html.light-theme .mud-alert-filled-success .mud-alert-message,
+html.light-theme .mud-alert-filled-info .mud-alert-message {
+    color: #ffffff !important;
+}
+
+html.light-theme .mud-table-pagination,
+html.light-theme .mud-table-pagination .mud-typography,
+html.light-theme .mud-table-pagination .mud-icon-root {
+    color: #334155 !important;
+}
+
+/* Inputs, selects y botones secundarios en modo claro */
+html.light-theme .mud-input-control > .mud-input-control-input-container > div.mud-input.mud-input-outlined {
+    background-color: #ffffff !important;
+}
+
+html.light-theme .mud-input-outlined-border {
+    border-color: #94a3b8 !important;
+}
+
+html.light-theme .mud-input > input.mud-input-root,
+html.light-theme .mud-input > textarea.mud-input-root,
+html.light-theme div.mud-input-slot.mud-input-root,
+html.light-theme .mud-list-item-text {
+    color: #0f172a !important;
+}
+
+html.light-theme .mud-input-label {
+    color: #475569 !important;
+}
+
+html.light-theme .mud-input-adornment .mud-icon-root,
+html.light-theme .mud-input-adornment button {
+    color: #475569 !important;
+}
+
+html.light-theme .action-btn,
+html.light-theme .role-btn {
+    background-color: #f8fafc !important;
+    border-color: #cbd5e1 !important;
+    color: #0f172a !important;
+}
+
+html.light-theme .action-btn:hover {
+    background-color: #e2e8f0 !important;
+    color: #0f172a !important;
+}
+
+html.light-theme .mud-switch-label {
+    color: #0f172a !important;
+}

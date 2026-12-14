@@ -1,8 +1,10 @@
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.FileProviders;
 using Microsoft.Extensions.Hosting; // Necesario para atrapar HostAbortedException
 using Microsoft.IdentityModel.Tokens;
 using Microsoft.OpenApi;
+using OficiosApp.API;
 using OficiosApp.Application;
 using OficiosApp.Infrastructure;
 using OficiosApp.Infrastructure.Data;
@@ -20,6 +22,10 @@ try
     Log.Information("Iniciando OficiosApp API...");
 
     var builder = WebApplication.CreateBuilder(args);
+
+    // Asegurar que wwwroot/uploads exista antes de construir el host
+    var carpetaUploadsInicial = Path.Combine(builder.Environment.ContentRootPath, "wwwroot", "uploads");
+    Directory.CreateDirectory(carpetaUploadsInicial);
 
     // Forzar la lectura de User Secrets en cualquier entorno
     builder.Configuration.AddUserSecrets<Program>();
@@ -107,21 +113,33 @@ try
     // Atrapa todas las excepciones y devuelve JSON limpio
     app.UseMiddleware<OficiosApp.API.Middlewares.ExceptionMiddleware>();
 
-    // 6. Configurar el pipeline HTTP
-    if (app.Environment.IsDevelopment())
+    // 6. Configurar el pipeline HTTP (Swagger habilitado en todos los entornos para la defensa)
+    app.UseSwagger();
+    app.UseSwaggerUI(options =>
     {
-        app.UseSwagger();
-        app.UseSwaggerUI();
-    }
+        options.SwaggerEndpoint("/swagger/v1/swagger.json", "OficiosApp API v1");
+        options.RoutePrefix = "swagger";
+    });
 
     app.UseCors("PermitirTodo");
     app.UseHttpsRedirection();
+
+    var rutaUploads = Path.Combine(app.Environment.ContentRootPath, "wwwroot", "uploads");
+    Directory.CreateDirectory(rutaUploads);
+    app.UseStaticFiles();
+    app.UseStaticFiles(new StaticFileOptions
+    {
+        FileProvider = new PhysicalFileProvider(rutaUploads),
+        RequestPath = "/uploads",
+        ServeUnknownFileTypes = true
+    });
 
     // El orden de estos dos es crítico
     app.UseAuthentication();
     app.UseAuthorization();
 
     app.MapControllers();
+    app.MapGet("/", () => Results.Redirect("/swagger")).ExcludeFromDescription();
 
     // 7. Ejecutar Data Seeding en el arranque
     using (var scope = app.Services.CreateScope())

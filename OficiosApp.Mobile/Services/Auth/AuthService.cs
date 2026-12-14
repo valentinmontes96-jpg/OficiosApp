@@ -1,6 +1,7 @@
-﻿using OficiosApp.Shared.Dtos.Auth;
+﻿using OficiosApp.Mobile.Services.Auth;
+using OficiosApp.Shared.Dtos.Auth;
 using OficiosApp.Shared.Dtos.Auth.Login.Request;
-using OficiosApp.Shared.Dtos.Auth.Login.Response;
+using OficiosApp.Shared.Dtos.Auth.Recuperacion;
 using OficiosApp.Shared.Dtos.Auth.Register.Request;
 using OficiosApp.Shared.Dtos.Base;
 using System.Net.Http.Json;
@@ -86,6 +87,46 @@ public class AuthService : IAuthService
             {
                 return (false, $"Error del servidor ({(int)response.StatusCode}).");
             }
+        }
+        catch (Exception ex)
+        {
+            return (false, "Error de conexión con el servidor: " + ex.Message);
+        }
+    }
+
+    public async Task<(bool Exito, string Mensaje)> SolicitarRecuperacionClaveAsync(string email)
+    {
+        try
+        {
+            var response = await _httpClient.PostAsJsonAsync("api/auth/olvide-clave", new SolicitarRecuperacionDto { Email = email.Trim() });
+            var resultado = await response.Content.ReadFromJsonAsync<BaseResponse<string>>();
+
+            if (response.IsSuccessStatusCode && resultado?.Success == true)
+            {
+                return (true, resultado.Data ?? "Si el correo está registrado, enviamos un código de 6 dígitos.");
+            }
+
+            return (false, resultado?.ErrorMessage ?? "No se pudo procesar la solicitud.");
+        }
+        catch (Exception ex)
+        {
+            return (false, "Error de conexión con el servidor: " + ex.Message);
+        }
+    }
+
+    public async Task<(bool Exito, string Mensaje)> RestablecerClaveAsync(RestablecerClaveDto dto)
+    {
+        try
+        {
+            var response = await _httpClient.PostAsJsonAsync("api/auth/restablecer-clave", dto);
+            var resultado = await response.Content.ReadFromJsonAsync<BaseResponse<bool>>();
+
+            if (response.IsSuccessStatusCode && resultado?.Success == true)
+            {
+                return (true, "¡Contraseña actualizada! Ya podés iniciar sesión con tu nueva clave.");
+            }
+
+            return (false, resultado?.ErrorMessage ?? "No se pudo restablecer la contraseña.");
         }
         catch (Exception ex)
         {

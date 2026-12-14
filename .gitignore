@@ -410,6 +410,7 @@ FodyWeavers.xsd
 *.msix
 *.cer
 .kotlin/
+**/wwwroot/uploads/
 
 # Editores, asistentes IA y archivos basura del sistema operativo
 .vscode/

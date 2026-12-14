@@ -1,4 +1,5 @@
 using OficiosApp.Shared.Dtos.HorariosAtencion;
+using OficiosApp.Shared.Dtos.Portfolio;
 using OficiosApp.Shared.Dtos.Profesionales;
 using OficiosApp.Shared.Dtos.Zonas;
 
@@ -15,4 +16,12 @@ public interface IProfesionalMobileService
     Task<List<ZonaResponseDto>> ObtenerZonasAsync();
     Task<List<HorarioAtencionResponseDto>> ObtenerHorariosAsync(int idProfesional);
     Task<bool> SincronizarHorariosAsync(List<CrearOActualizarHorarioDto> horarios);
+
+    // Fotos de perfil y trabajos realizados (Portfolio)
+    Task<string?> ObtenerFotoPerfilAsync(int idProfesional);
+    Task<List<FotoPortfolioResponseDto>> ObtenerFotosTrabajosAsync(int idProfesional);
+    Task<(bool Exito, string? Url, string Mensaje)> SubirArchivoImagenAsync(Stream archivoStream, string nombreArchivo, string contentType);
+    Task<(bool Exito, string Mensaje)> GuardarFotoPerfilAsync(int idProfesional, string imagenUrl);
+    Task<(bool Exito, string Mensaje)> AgregarFotoTrabajoAsync(string imagenUrl, string? descripcion);
+    Task<bool> EliminarFotoPortfolioAsync(int idFoto);
 }

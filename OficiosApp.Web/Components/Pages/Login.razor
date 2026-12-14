@@ -83,8 +83,15 @@
             </MudStack>
         </EditForm>
 
+        <!-- Enlace de recuperación -->
+        <div class="text-center mt-4">
+            <MudLink Href="/recuperar-clave" Typo="Typo.caption" Style="color: #94a3b8; font-weight: 600;">
+                ¿Olvidaste tu contraseña?
+            </MudLink>
+        </div>
+
         <!-- Pie de tarjeta -->
-        <MudStack Row="true" Justify="Justify.Center" AlignItems="AlignItems.Center" Spacing="1" Class="mt-6 pt-4" Style="border-top: 1px solid #1e293b;">
+        <MudStack Row="true" Justify="Justify.Center" AlignItems="AlignItems.Center" Spacing="1" Class="mt-4 pt-4" Style="border-top: 1px solid #1e293b;">
             <MudText Typo="Typo.caption" Style="color: #94a3b8;">¿Todavía no formás parte?</MudText>
             <MudLink Href="/registro" Typo="Typo.caption" Style="color: #f59e0b; font-weight: 600;">Creá tu cuenta</MudLink>
         </MudStack>
@@ -235,13 +242,9 @@
                 {
                     Navigation.NavigateTo("/admin");
                 }
-                else if (idRol == "3")
-                {
-                    Navigation.NavigateTo("/dashboard-pro");
-                }
                 else
                 {
-                    Navigation.NavigateTo("/explorar");
+                    Navigation.NavigateTo("/solo-movil");
                 }
             }
             else

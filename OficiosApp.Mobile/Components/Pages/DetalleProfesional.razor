@@ -1,14 +1,18 @@
 @page "/profesional/{IdProfesional:int}"
 @using OficiosApp.Shared.Dtos.Categoria
 @using OficiosApp.Shared.Dtos.Citas
+@using OficiosApp.Shared.Dtos.Citas.Response
 @using OficiosApp.Shared.Dtos.HorariosAtencion
+@using OficiosApp.Shared.Dtos.Portfolio
 @using OficiosApp.Shared.Dtos.Profesionales
+@using OficiosApp.Shared.Dtos.Resenas
 @using OficiosApp.Shared.Dtos.Zonas
 @using OficiosApp.Mobile.Services
 @inject IProfesionalMobileService ProfesionalService
 @inject ICategoriaService CategoriaService
 @inject ICitaMobileService CitaService
 @inject IAuthService AuthService
+@inject IUbicacionService Ubicacion
 @inject NavigationManager Nav
 
 <div class="h-full flex flex-col bg-slate-50">
@@ -49,21 +53,40 @@
             <!-- Tarjeta principal del profesional -->
             <div class="bg-white p-4 rounded-2xl shadow-sm border border-gray-200 space-y-3">
                 <div class="flex items-center gap-3.5">
-                    <div class="w-14 h-14 rounded-2xl bg-blue-600 text-white font-black text-lg flex items-center justify-center shrink-0">
-                        @(profesional.Nombre?.FirstOrDefault())@(profesional.Apellido?.FirstOrDefault())
-                    </div>
+                    @if (!string.IsNullOrWhiteSpace(profesional.FotoPerfilUrl) && !errorFotoPerfil)
+                    {
+                        <img src="@profesional.FotoPerfilUrl"
+                             alt=""
+                             @onerror="() => errorFotoPerfil = true"
+                             class="w-16 h-16 rounded-2xl object-cover border border-blue-200 shadow-sm shrink-0" />
+                    }
+                    else
+                    {
+                        <div class="w-16 h-16 rounded-2xl bg-blue-600 text-white font-black text-lg flex items-center justify-center shrink-0">
+                            @(profesional.Nombre?.FirstOrDefault())@(profesional.Apellido?.FirstOrDefault())
+                        </div>
+                    }
                     <div class="flex-1 min-w-0">
                         <h2 class="text-base font-extrabold text-gray-900 truncate">@profesional.Nombre @profesional.Apellido</h2>
-                        @if (profesional.DisponibleUrgencia)
-                        {
-                            <span class="inline-flex items-center gap-1 text-[11px] font-bold text-red-600 bg-red-50 px-2.5 py-0.5 rounded-full mt-0.5">
-                                🚨 Disponible Urgencias 24/7
-                            </span>
-                        }
-                        else
-                        {
-                            <span class="text-xs text-gray-500 block">Atención con cita programada</span>
-                        }
+                        <div class="flex flex-wrap items-center gap-1.5 mt-0.5">
+                            @if (PromedioResenas.HasValue)
+                            {
+                                <span class="inline-flex items-center gap-1 text-[11px] font-extrabold text-amber-700 bg-amber-50 border border-amber-200 px-2 py-0.5 rounded-full">
+                                    ⭐ @PromedioResenas.Value.ToString("0.0") (@CantidadResenas)
+                                </span>
+                            }
+                            else
+                            {
+                                <span class="text-[11px] text-gray-400 font-medium">Sin calificaciones aún</span>
+                            }
+
+                            @if (profesional.DisponibleUrgencia)
+                            {
+                                <span class="inline-flex items-center gap-1 text-[10px] font-bold text-red-600 bg-red-50 px-2 py-0.5 rounded-full">
+                                    🚨 Urgencias 24/7
+                                </span>
+                            }
+                        </div>
                     </div>
                 </div>
 
@@ -189,7 +212,24 @@
                     </div>
 
                     <div>
-                        <label class="block text-xs font-semibold text-gray-600 mb-1">Dirección del servicio</label>
+                        <label class="block text-xs font-semibold text-gray-600 mb-1">Localidad / Ciudad del servicio *</label>
+                        <select @bind="idZonaServicio"
+                                disabled="@(!horarios.Any())"
+                                class="w-full p-2.5 rounded-xl border border-gray-300 text-xs outline-none focus:border-blue-500 bg-white disabled:bg-gray-100">
+                            <option value="0">— Seleccioná tu ciudad o localidad —</option>
+                            @foreach (var z in ZonasDisponiblesParaCita)
+                            {
+                                <option value="@z.IdZona">@z.NombreCompleto</option>
+                            }
+                        </select>
+                        @if (profesional.IdsZonas.Any())
+                        {
+                            <span class="text-[10px] text-gray-400 mt-0.5 block">Mostrando las localidades donde trabaja @profesional.Nombre.</span>
+                        }
+                    </div>
+
+                    <div>
+                        <label class="block text-xs font-semibold text-gray-600 mb-1">Calle, número y referencia *</label>
                         <input type="text"
                                @bind="direccionServicio"
                                disabled="@(!horarios.Any())"
@@ -221,8 +261,95 @@
                     </button>
                 </div>
             }
+
+            <!-- Galería de Trabajos Realizados (Portfolio) -->
+            @if (fotosPortfolio.Any())
+            {
+                <div class="bg-white p-4 rounded-2xl shadow-sm border border-gray-200 space-y-3">
+                    <div class="flex items-center justify-between">
+                        <h3 class="text-sm font-extrabold text-gray-900">📸 Trabajos Realizados</h3>
+                        <span class="text-[11px] font-semibold text-gray-500">@fotosPortfolio.Count @(fotosPortfolio.Count == 1 ? "foto" : "fotos")</span>
+                    </div>
+                    <div class="grid grid-cols-2 gap-2.5">
+                        @foreach (var foto in fotosPortfolio)
+                        {
+                            <div @onclick="() => fotoAmpliada = foto"
+                                 class="rounded-xl overflow-hidden border border-gray-200 bg-slate-50 cursor-pointer active:scale-95 transition-all">
+                                <img src="@foto.ImagenUrl"
+                                     alt="@foto.Descripcion"
+                                     class="w-full h-28 object-cover" />
+                                @if (!string.IsNullOrWhiteSpace(foto.Descripcion))
+                                {
+                                    <p class="p-2 text-[11px] text-gray-700 font-medium line-clamp-2">@foto.Descripcion</p>
+                                }
+                            </div>
+                        }
+                    </div>
+                </div>
+            }
+
+            <!-- Opiniones y Calificaciones de Clientes -->
+            <div class="bg-white p-4 rounded-2xl shadow-sm border border-gray-200 space-y-3 mb-4">
+                <div class="flex items-center justify-between">
+                    <h3 class="text-sm font-extrabold text-gray-900">⭐ Opiniones de Clientes</h3>
+                    @if (PromedioResenas.HasValue)
+                    {
+                        <span class="text-xs font-extrabold text-amber-600">@PromedioResenas.Value.ToString("0.0") / 5</span>
+                    }
+                </div>
+
+                @if (!resenas.Any())
+                {
+                    <p class="text-xs text-gray-500 py-2">
+                        Este profesional aún no tiene reseñas publicadas.
+                    </p>
+                }
+                else
+                {
+                    <div class="space-y-2.5">
+                        @foreach (var r in resenas)
+                        {
+                            <div class="p-3 rounded-xl bg-slate-50 border border-slate-100 space-y-1">
+                                <div class="flex items-center justify-between">
+                                    <span class="text-xs font-bold text-gray-800">
+                                        @(string.IsNullOrWhiteSpace(r.NombreCliente) ? "Cliente verificado" : r.NombreCliente)
+                                    </span>
+                                    <span class="text-xs text-amber-500 font-extrabold">
+                                        @(new string('★', r.Puntuacion))@(new string('☆', Math.Max(0, 5 - r.Puntuacion)))
+                                    </span>
+                                </div>
+                                @if (!string.IsNullOrWhiteSpace(r.Comentario))
+                                {
+                                    <p class="text-xs text-gray-600 leading-relaxed">@r.Comentario</p>
+                                }
+                                <span class="block text-[10px] text-gray-400">@r.FechaCreacion.ToString("dd/MM/yyyy")</span>
+                            </div>
+                        }
+                    </div>
+                }
+            </div>
         }
     </main>
+
+    <!-- Lightbox para ver foto ampliada -->
+    @if (fotoAmpliada != null)
+    {
+        <div @onclick="() => fotoAmpliada = null"
+             class="fixed inset-0 bg-black/80 z-50 flex items-center justify-center p-4">
+            <div @onclick:stopPropagation="true"
+                 class="bg-white rounded-2xl overflow-hidden max-w-md w-full shadow-2xl">
+                <img src="@fotoAmpliada.ImagenUrl" alt="@fotoAmpliada.Descripcion" class="w-full max-h-[65vh] object-contain bg-black" />
+                <div class="p-3.5 flex items-center justify-between gap-2">
+                    <p class="text-xs font-semibold text-gray-800">@(fotoAmpliada.Descripcion ?? "Trabajo realizado")</p>
+                    <button type="button"
+                            @onclick="() => fotoAmpliada = null"
+                            class="px-3 py-1.5 bg-slate-900 text-white rounded-xl text-xs font-bold shrink-0">
+                        Cerrar
+                    </button>
+                </div>
+            </div>
+        </div>
+    }
 </div>
 
 @code {
@@ -232,8 +359,12 @@
     private List<CategoriaResponseDto> categorias = new();
     private List<ZonaResponseDto> zonas = new();
     private List<HorarioAtencionResponseDto> horarios = new();
+    private List<FotoPortfolioResponseDto> fotosPortfolio = new();
+    private List<ResenaResponseDto> resenas = new();
+    private FotoPortfolioResponseDto? fotoAmpliada;
 
     private DateTime fechaPactada = DateTime.Now.AddDays(1).Date.AddHours(10);
+    private int idZonaServicio = 0;
     private string direccionServicio = string.Empty;
     private string descripcionProblema = string.Empty;
     private int? idUsuarioActual;
@@ -241,9 +372,24 @@
     private bool cargando = true;
     private bool enviando = false;
     private bool exitoEnvio = false;
+    private bool errorFotoPerfil = false;
     private string? mensajeFeedback;
 
     private bool EsMiPropioPerfil => idUsuarioActual.HasValue && idUsuarioActual.Value == IdProfesional;
+
+    private double? PromedioResenas =>
+        resenas.Count > 0 ? Math.Round(resenas.Average(r => (int)r.Puntuacion), 1) : profesional?.PromedioCalificacion;
+
+    private int CantidadResenas =>
+        resenas.Count > 0 ? resenas.Count : (profesional?.TotalResenas ?? 0);
+
+    private List<ZonaResponseDto> ZonasDisponiblesParaCita =>
+        (profesional != null && profesional.IdsZonas.Any()
+            ? zonas.Where(z => profesional.IdsZonas.Contains(z.IdZona))
+            : zonas)
+        .OrderBy(z => z.Provincia)
+        .ThenBy(z => z.Nombre)
+        .ToList();
 
     private string? ErrorHorarioSeleccionado => ValidarFechaYHorario(fechaPactada);
 
@@ -270,11 +416,25 @@
         var tareaCats = CategoriaService.ObtenerCategoriasAsync();
         var tareaZonas = ProfesionalService.ObtenerZonasAsync();
         var tareaHorarios = ProfesionalService.ObtenerHorariosAsync(IdProfesional);
+        var tareaFotos = ProfesionalService.ObtenerFotosTrabajosAsync(IdProfesional);
+        var tareaResenas = CitaService.ObtenerResenasProfesionalAsync(IdProfesional);
 
         profesional = await tareaPro;
         categorias = await tareaCats;
         zonas = await tareaZonas;
         horarios = await tareaHorarios;
+        fotosPortfolio = await tareaFotos;
+        resenas = await tareaResenas;
+
+        var disponibles = ZonasDisponiblesParaCita;
+        if (Ubicacion.IdZonaSeleccionada != 0 && disponibles.Any(z => z.IdZona == Ubicacion.IdZonaSeleccionada))
+        {
+            idZonaServicio = Ubicacion.IdZonaSeleccionada;
+        }
+        else if (disponibles.Count == 1)
+        {
+            idZonaServicio = disponibles[0].IdZona;
+        }
 
         if (horarios.Any())
         {
@@ -378,19 +538,38 @@
             return;
         }
 
+        if (idZonaServicio <= 0)
+        {
+            exitoEnvio = false;
+            mensajeFeedback = "Seleccioná la ciudad o localidad donde se realizará el trabajo.";
+            return;
+        }
+
         if (string.IsNullOrWhiteSpace(direccionServicio) || string.IsNullOrWhiteSpace(descripcionProblema))
         {
             exitoEnvio = false;
-            mensajeFeedback = "Por favor completá la dirección y la descripción del trabajo.";
+            mensajeFeedback = "Por favor completá la calle/número y la descripción del trabajo.";
             return;
         }
+
+        var zonaElegida = zonas.FirstOrDefault(z => z.IdZona == idZonaServicio);
+        var textoLocalidad = zonaElegida != null
+            ? (!string.IsNullOrWhiteSpace(zonaElegida.Provincia) ? $"{zonaElegida.Nombre} ({zonaElegida.Provincia})" : zonaElegida.Nombre)
+            : string.Empty;
+
+        var direccionCompleta = !string.IsNullOrWhiteSpace(textoLocalidad)
+            ? $"{textoLocalidad}{CitaResponseDto.SeparadorLocalidad}{direccionServicio.Trim()}"
+            : direccionServicio.Trim();
+
+        if (direccionCompleta.Length > 200)
+            direccionCompleta = direccionCompleta[..200];
 
         enviando = true;
         var dto = new CrearCitaDto
         {
             IdUsuarioProfesional = IdProfesional,
             FechaServicioPactada = fechaPactada,
-            DireccionServicio = direccionServicio.Trim(),
+            DireccionServicio = direccionCompleta,
             DescripcionProblema = descripcionProblema.Trim()
         };
 

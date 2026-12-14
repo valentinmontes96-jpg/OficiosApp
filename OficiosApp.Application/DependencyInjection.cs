@@ -1,7 +1,6 @@
 ﻿using Microsoft.Extensions.DependencyInjection;
 using OficiosApp.Application.Interfaces;
 using OficiosApp.Application.Services;
-using OficiosApp.Infrastructure.Services;
 
 namespace OficiosApp.Application;
 
@@ -15,6 +14,7 @@ public static class DependencyInjection
         services.AddScoped<IUsuarioService, UsuarioService>();
         services.AddScoped<ICategoriaService, CategoriaService>();
         services.AddScoped<ITokenService, TokenService>();
+        services.AddScoped<IEmailService, SmtpEmailService>();
         services.AddScoped<IProfesionalService, ProfesionalService>();
         services.AddScoped<IClienteService, ClienteService>();
         services.AddScoped<IResenaService, ResenaService>();

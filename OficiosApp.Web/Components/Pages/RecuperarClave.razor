@@ -1,0 +1,222 @@
+@page "/recuperar-clave"
+@rendermode @(new InteractiveServerRenderMode(prerender: false))
+@using OficiosApp.Shared.Dtos.Auth.Recuperacion
+@using OficiosApp.Web.Services
+@using MudBlazor
+@inject IAuthService AuthService
+@inject NavigationManager Navigation
+
+<PageTitle>Recuperar Contraseña — OficiosApp</PageTitle>
+
+<MudThemeProvider Theme="AuthTheme" IsDarkMode="true" />
+
+<div class="minimal-auth-bg d-flex align-center justify-center px-4 py-8">
+    <MudPaper Class="pa-8 auth-card rounded-xl" Elevation="0" Outlined="true" Style="width: 100%; max-width: 440px;">
+
+        <MudStack AlignItems="AlignItems.Center" Spacing="1" Class="mb-6 text-center">
+            <div class="auth-icon-wrapper mb-2">
+                <MudIcon Icon="@Icons.Material.Rounded.LockReset" Size="Size.Medium" Style="color: #f59e0b;" />
+            </div>
+            <MudText Typo="Typo.overline" Style="color: #f59e0b; letter-spacing: 2px; font-weight: 600;">
+                Seguridad de Cuenta
+            </MudText>
+            <MudText Typo="Typo.h5" Style="font-weight: 800; color: #f8fafc;">
+                Recuperar Contraseña
+            </MudText>
+            <MudText Typo="Typo.body2" Style="color: #94a3b8;">
+                @(paso == 1
+                    ? "Ingresá tu correo para recibir un código de verificación"
+                    : "Ingresá el código de 6 dígitos y definí tu nueva clave")
+            </MudText>
+        </MudStack>
+
+        @if (!string.IsNullOrEmpty(mensaje))
+        {
+            <MudAlert Severity="@(exito ? Severity.Success : Severity.Error)" Variant="Variant.Filled" Dense="true" Class="mb-5 rounded-lg">
+                @mensaje
+            </MudAlert>
+        }
+
+        @if (paso == 1)
+        {
+            <MudStack Spacing="4">
+                <MudTextField @bind-Value="email"
+                              Label="Correo Electrónico"
+                              Placeholder="ejemplo@correo.com"
+                              Variant="Variant.Outlined"
+                              Margin="Margin.Dense"
+                              Adornment="Adornment.Start"
+                              AdornmentIcon="@Icons.Material.Rounded.AlternateEmail" />
+
+                <MudButton Variant="Variant.Filled"
+                           Color="Color.Warning"
+                           FullWidth="true"
+                           Disabled="@cargando"
+                           OnClick="EnviarCodigoAsync"
+                           Class="py-2"
+                           Style="border-radius: 8px; font-weight: 700; text-transform: none; color: #05080f;">
+                    @(cargando ? "Enviando código..." : "Enviar código de 6 dígitos")
+                </MudButton>
+            </MudStack>
+        }
+        else
+        {
+            <MudStack Spacing="3">
+                <MudTextField @bind-Value="codigo"
+                              Label="Código de 6 dígitos"
+                              Placeholder="482915"
+                              MaxLength="6"
+                              Variant="Variant.Outlined"
+                              Margin="Margin.Dense"
+                              Adornment="Adornment.Start"
+                              AdornmentIcon="@Icons.Material.Rounded.Pin" />
+
+                <MudTextField @bind-Value="nuevaPassword"
+                              Label="Nueva Contraseña"
+                              InputType="InputType.Password"
+                              Variant="Variant.Outlined"
+                              Margin="Margin.Dense"
+                              Adornment="Adornment.Start"
+                              AdornmentIcon="@Icons.Material.Rounded.Lock" />
+
+                <MudTextField @bind-Value="confirmarPassword"
+                              Label="Confirmar Nueva Contraseña"
+                              InputType="InputType.Password"
+                              Variant="Variant.Outlined"
+                              Margin="Margin.Dense"
+                              Adornment="Adornment.Start"
+                              AdornmentIcon="@Icons.Material.Rounded.CheckCircleOutline" />
+
+                <MudButton Variant="Variant.Filled"
+                           Color="Color.Warning"
+                           FullWidth="true"
+                           Disabled="@cargando"
+                           OnClick="ConfirmarRestablecimientoAsync"
+                           Class="mt-1 py-2"
+                           Style="border-radius: 8px; font-weight: 700; text-transform: none; color: #05080f;">
+                    @(cargando ? "Actualizando..." : "Restablecer contraseña")
+                </MudButton>
+
+                <MudButton Variant="Variant.Text"
+                           FullWidth="true"
+                           OnClick="@(() => { paso = 1; mensaje = null; })"
+                           Style="color: #94a3b8; text-transform: none;">
+                    ← Cambiar correo o reenviar código
+                </MudButton>
+            </MudStack>
+        }
+
+        <MudStack Row="true" Justify="Justify.Center" Class="mt-6 pt-4" Style="border-top: 1px solid #1e293b;">
+            <MudLink Href="/login" Typo="Typo.caption" Style="color: #f59e0b; font-weight: 600;">
+                Volver a Iniciar Sesión
+            </MudLink>
+        </MudStack>
+    </MudPaper>
+</div>
+
+<style>
+    body { background-color: #05080f; color: #f8fafc; }
+    .minimal-auth-bg { background-color: #05080f; min-height: 100vh; }
+    .auth-card { background-color: #0b0f19 !important; border-color: #1e293b !important; }
+    .auth-icon-wrapper {
+        width: 48px; height: 48px; border-radius: 12px;
+        background: linear-gradient(135deg, #1e293b, #0f172a);
+        border: 1px solid #334155; display: flex; align-items: center; justify-content: center;
+    }
+    .mud-input-control > .mud-input-control-input-container > div.mud-input.mud-input-outlined { background-color: #1e293b !important; border-radius: 8px !important; }
+    .mud-input-outlined-border { border-color: #475569 !important; }
+    .mud-input > input.mud-input-root { color: #ffffff !important; }
+    .mud-input-label { color: #e2e8f0 !important; }
+</style>
+
+@code {
+    private MudTheme AuthTheme = new MudTheme()
+    {
+        PaletteDark = new PaletteDark()
+        {
+            Primary = "#f59e0b",
+            Warning = "#f59e0b",
+            Success = "#10b981",
+            Error = "#ef4444",
+            Background = "#05080f",
+            Surface = "#0b0f19",
+            TextPrimary = "#ffffff",
+            TextSecondary = "#e2e8f0"
+        }
+    };
+
+    private int paso = 1;
+    private string email = string.Empty;
+    private string codigo = string.Empty;
+    private string nuevaPassword = string.Empty;
+    private string confirmarPassword = string.Empty;
+    private bool cargando;
+    private bool exito;
+    private string? mensaje;
+
+    private async Task EnviarCodigoAsync()
+    {
+        if (string.IsNullOrWhiteSpace(email) || !email.Contains('@'))
+        {
+            exito = false;
+            mensaje = "Ingresá un correo electrónico válido.";
+            return;
+        }
+
+        cargando = true;
+        mensaje = null;
+
+        var res = await AuthService.SolicitarRecuperacionClaveAsync(email);
+        cargando = false;
+        exito = res.Exito;
+        mensaje = res.Mensaje;
+
+        if (res.Exito)
+            paso = 2;
+    }
+
+    private async Task ConfirmarRestablecimientoAsync()
+    {
+        mensaje = null;
+
+        if (string.IsNullOrWhiteSpace(codigo) || codigo.Trim().Length != 6)
+        {
+            exito = false;
+            mensaje = "Ingresá el código de 6 dígitos recibido en tu correo.";
+            return;
+        }
+
+        if (string.IsNullOrWhiteSpace(nuevaPassword) || nuevaPassword.Length < 6)
+        {
+            exito = false;
+            mensaje = "La nueva contraseña debe tener al menos 6 caracteres.";
+            return;
+        }
+
+        if (nuevaPassword != confirmarPassword)
+        {
+            exito = false;
+            mensaje = "Las contraseñas no coinciden.";
+            return;
+        }
+
+        cargando = true;
+        var res = await AuthService.RestablecerClaveAsync(new RestablecerClaveDto
+        {
+            Email = email.Trim(),
+            Codigo = codigo.Trim(),
+            NuevaPassword = nuevaPassword
+        });
+
+        cargando = false;
+        exito = res.Exito;
+        mensaje = res.Mensaje;
+
+        if (res.Exito)
+        {
+            await Task.Delay(1200);
+            Navigation.NavigateTo("/login", replace: true);
+        }
+    }
+}
+
