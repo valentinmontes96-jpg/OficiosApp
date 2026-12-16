@@ -5,6 +5,7 @@
 @using OficiosApp.Shared.Dtos.HorariosAtencion
 @using OficiosApp.Shared.Dtos.Portfolio
 @using OficiosApp.Shared.Dtos.Profesionales
+@using OficiosApp.Shared.Dtos.Reportes
 @using OficiosApp.Shared.Dtos.Resenas
 @using OficiosApp.Shared.Dtos.Zonas
 @using OficiosApp.Mobile.Services
@@ -32,13 +33,21 @@
 
         @if (!cargando && profesional != null && idUsuarioActual != IdProfesional)
         {
-            <button type="button"
-                    disabled="@actualizandoFavorito"
-                    @onclick="AlternarFavorito"
-                    title="@(esFavorito ? "Quitar de favoritos" : "Guardar en favoritos")"
-                    class="p-2 rounded-xl bg-white/15 hover:bg-white/25 active:scale-90 transition-all text-lg shrink-0">
-                @(esFavorito ? "❤️" : "🤍")
-            </button>
+            <div class="flex items-center gap-1.5 shrink-0">
+                <button type="button"
+                        disabled="@actualizandoFavorito"
+                        @onclick="AlternarFavorito"
+                        title="@(esFavorito ? "Quitar de favoritos" : "Guardar en favoritos")"
+                        class="p-2 rounded-xl bg-white/15 hover:bg-white/25 active:scale-90 transition-all text-base">
+                    @(esFavorito ? "❤️" : "🤍")
+                </button>
+                <button type="button"
+                        @onclick="AbrirModalReporte"
+                        title="Reportar usuario"
+                        class="p-2 rounded-xl bg-white/15 hover:bg-red-500/80 active:scale-90 transition-all text-base">
+                    🚩
+                </button>
+            </div>
         }
     </header>
 
@@ -366,6 +375,67 @@
             </div>
         </div>
     }
+
+    <!-- Modal para reportar profesional -->
+    @if (mostrarModalReporte && profesional != null)
+    {
+        <div @onclick="CerrarModalReporte"
+             class="fixed inset-0 bg-black/70 z-50 flex items-center justify-center p-4">
+            <div @onclick:stopPropagation="true"
+                 class="bg-white rounded-2xl p-5 max-w-sm w-full shadow-2xl border border-gray-200 space-y-3.5">
+                <div class="flex items-center justify-between">
+                    <h2 class="text-sm font-extrabold text-gray-900">🚩 Reportar a @profesional.Nombre</h2>
+                    <button type="button"
+                            @onclick="CerrarModalReporte"
+                            class="text-gray-400 hover:text-gray-600 text-sm font-bold px-1">
+                        ✕
+                    </button>
+                </div>
+
+                <div>
+                    <label class="block text-xs font-semibold text-gray-600 mb-1">Motivo principal *</label>
+                    <select @bind="motivoReporte"
+                            class="w-full p-2.5 rounded-xl border border-gray-300 text-xs outline-none focus:border-red-500 bg-white text-gray-800">
+                        <option value="Incumplimiento de horario o turno">Incumplimiento de horario o turno</option>
+                        <option value="Trato inapropiado">Trato inapropiado</option>
+                        <option value="Trabajo incompleto o deficiente">Trabajo incompleto o deficiente</option>
+                        <option value="Perfil falso o información engañosa">Perfil falso o información engañosa</option>
+                        <option value="Otro motivo">Otro motivo</option>
+                    </select>
+                </div>
+
+                <div>
+                    <label class="block text-xs font-semibold text-gray-600 mb-1">Detalle de lo ocurrido *</label>
+                    <textarea rows="3"
+                              @bind="descripcionReporte"
+                              placeholder="Contanos brevemente qué pasó para que el administrador lo revise..."
+                              class="w-full p-2.5 rounded-xl border border-gray-300 text-xs outline-none focus:border-red-500 bg-white text-gray-800"></textarea>
+                </div>
+
+                @if (!string.IsNullOrWhiteSpace(errorReporte))
+                {
+                    <div class="p-2.5 rounded-xl text-xs bg-red-50 text-red-700 border border-red-200">
+                        @errorReporte
+                    </div>
+                }
+
+                <div class="grid grid-cols-2 gap-2 pt-1">
+                    <button type="button"
+                            @onclick="CerrarModalReporte"
+                            disabled="@enviandoReporte"
+                            class="py-2.5 rounded-xl border border-gray-300 text-gray-700 font-bold text-xs">
+                        Cancelar
+                    </button>
+                    <button type="button"
+                            @onclick="EnviarReporteAsync"
+                            disabled="@enviandoReporte"
+                            class="py-2.5 rounded-xl bg-red-600 hover:bg-red-700 text-white font-bold text-xs disabled:opacity-60">
+                        @(enviandoReporte ? "Enviando..." : "Enviar reporte")
+                    </button>
+                </div>
+            </div>
+        </div>
+    }
 </div>
 
 @code {
@@ -490,6 +560,58 @@
         }
 
         actualizandoFavorito = false;
+    }
+
+    private bool mostrarModalReporte = false;
+    private bool enviandoReporte = false;
+    private string motivoReporte = "Incumplimiento de horario o turno";
+    private string descripcionReporte = string.Empty;
+    private string? errorReporte;
+
+    private void AbrirModalReporte()
+    {
+        motivoReporte = "Incumplimiento de horario o turno";
+        descripcionReporte = string.Empty;
+        errorReporte = null;
+        mostrarModalReporte = true;
+    }
+
+    private void CerrarModalReporte()
+    {
+        mostrarModalReporte = false;
+        errorReporte = null;
+    }
+
+    private async Task EnviarReporteAsync()
+    {
+        if (string.IsNullOrWhiteSpace(descripcionReporte))
+        {
+            errorReporte = "Escribí una breve descripción de lo ocurrido.";
+            return;
+        }
+
+        enviandoReporte = true;
+        errorReporte = null;
+
+        var res = await ProfesionalService.CrearReporteAsync(new CrearReporteDto
+        {
+            IdUsuarioDenunciado = IdProfesional,
+            Motivo = motivoReporte,
+            Descripcion = descripcionReporte.Trim()
+        });
+
+        enviandoReporte = false;
+
+        if (res.Exito)
+        {
+            mostrarModalReporte = false;
+            favoritoOk = true;
+            mensajeFavorito = res.Mensaje;
+        }
+        else
+        {
+            errorReporte = res.Mensaje;
+        }
     }
 
     private DateTime CalcularProximoTurnoValido()

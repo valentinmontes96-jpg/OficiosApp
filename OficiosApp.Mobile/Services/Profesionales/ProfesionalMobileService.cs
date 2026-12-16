@@ -8,6 +8,7 @@ using OficiosApp.Shared.Dtos.HorariosAtencion;
 using OficiosApp.Shared.Dtos.Notificaciones;
 using OficiosApp.Shared.Dtos.Portfolio;
 using OficiosApp.Shared.Dtos.Profesionales;
+using OficiosApp.Shared.Dtos.Reportes;
 using OficiosApp.Shared.Dtos.Zonas;
 
 namespace OficiosApp.Mobile.Services;
@@ -537,6 +538,32 @@ public class ProfesionalMobileService : IProfesionalMobileService
         catch
         {
             return false;
+        }
+    }
+
+    // ==================== REPORTES DE USUARIOS ====================
+
+    public async Task<(bool Exito, string Mensaje)> CrearReporteAsync(CrearReporteDto dto)
+    {
+        try
+        {
+            var resp = await _httpClient.PostAsJsonAsync("api/reportesusuarios", dto);
+            if (resp.IsSuccessStatusCode)
+                return (true, "Tu reporte fue enviado al equipo administrador para revisión.");
+
+            try
+            {
+                var err = await resp.Content.ReadFromJsonAsync<BaseResponse<ReporteUsuarioResponseDto>>();
+                if (!string.IsNullOrWhiteSpace(err?.ErrorMessage))
+                    return (false, err.ErrorMessage);
+            }
+            catch { }
+
+            return (false, $"No se pudo enviar el reporte (HTTP {(int)resp.StatusCode}).");
+        }
+        catch (Exception ex)
+        {
+            return (false, "Error de conexión: " + ex.Message);
         }
     }
 }

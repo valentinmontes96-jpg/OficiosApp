@@ -2,6 +2,7 @@
 @attribute [Authorize]
 @rendermode @(new InteractiveServerRenderMode(prerender: false))
 @using OficiosApp.Shared.Dtos.Profesionales
+@using OficiosApp.Shared.Dtos.Reportes
 @using OficiosApp.Shared.Dtos.Resenas
 @using OficiosApp.Shared.Dtos.Usuarios
 @using OficiosApp.Web.Services
@@ -58,9 +59,32 @@
                     <MudChip T="string" Style="background-color: rgba(148, 163, 184, 0.12); border: 1px solid rgba(148, 163, 184, 0.3); color: #cbd5e1;">
                         Dados de baja: <strong class="ms-1">@profesionales.Count(p => !p.Activo)</strong>
                     </MudChip>
+                    <MudChip T="string" Style="background-color: rgba(244, 63, 94, 0.14); border: 1px solid rgba(244, 63, 94, 0.4); color: #fda4af;">
+                        Reportes pendientes: <strong class="ms-1">@ReportesPendientesCount</strong>
+                    </MudChip>
                 </MudStack>
             </MudStack>
 
+            <!-- Selector de Pestaña (Reputación vs Reportes de Usuarios) -->
+            <MudStack Row="true" Spacing="2" Class="mb-5 flex-wrap">
+                <MudButton Variant="@(pestanaActiva == "reputacion" ? Variant.Filled : Variant.Outlined)"
+                           Color="Color.Warning"
+                           StartIcon="@Icons.Material.Rounded.StarRate"
+                           OnClick='() => pestanaActiva = "reputacion"'
+                           Style="text-transform: none; font-weight: 700; border-radius: 10px;">
+                    Calificaciones y Reseñas (@profesionales.Count)
+                </MudButton>
+                <MudButton Variant="@(pestanaActiva == "reportes" ? Variant.Filled : Variant.Outlined)"
+                           Color="Color.Error"
+                           StartIcon="@Icons.Material.Rounded.Flag"
+                           OnClick='() => pestanaActiva = "reportes"'
+                           Style="text-transform: none; font-weight: 700; border-radius: 10px;">
+                    Reportes de Usuarios (@reportes.Count · @ReportesPendientesCount pend.)
+                </MudButton>
+            </MudStack>
+
+            @if (pestanaActiva == "reputacion")
+            {
             <!-- Barra de Filtros -->
             <MudPaper Class="pa-4 mb-6 filter-bar rounded-xl" Elevation="0" Outlined="true">
                 <MudGrid Spacing="3" AlignItems="AlignItems.Center">
@@ -275,6 +299,116 @@
                                    InfoFormat="{first_item}-{last_item} de {all_items}" />
                 </PagerContent>
             </MudTable>
+            }
+            else
+            {
+                <!-- Tabla de Reportes de Usuarios -->
+                <MudTable Items="@reportes"
+                          Dense="true"
+                          Hover="true"
+                          Loading="@cargando"
+                          LoadingProgressColor="Color.Error"
+                          Elevation="0"
+                          Outlined="true"
+                          Class="users-table rounded-xl overflow-hidden"
+                          RowsPerPage="15">
+                    <HeaderContent>
+                        <MudTh Style="width: 70px;">ID</MudTh>
+                        <MudTh>Denunciado</MudTh>
+                        <MudTh>Denunciante</MudTh>
+                        <MudTh>Motivo y Detalle</MudTh>
+                        <MudTh>Fecha</MudTh>
+                        <MudTh>Estado</MudTh>
+                        <MudTh Style="text-align: right;">Acciones</MudTh>
+                    </HeaderContent>
+
+                    <RowTemplate Context="rep">
+                        <MudTd DataLabel="ID">
+                            <MudText Typo="Typo.caption" Style="color: #94a3b8; font-weight: 700;">#@rep.IdReporte</MudText>
+                        </MudTd>
+                        <MudTd DataLabel="Denunciado">
+                            <MudText Typo="Typo.body2" Style="font-weight: 700; color: #f8fafc;">@rep.NombreDenunciado</MudText>
+                            <MudText Typo="Typo.caption" Style="color: #94a3b8;">@rep.EmailDenunciado</MudText>
+                        </MudTd>
+                        <MudTd DataLabel="Denunciante">
+                            <MudText Typo="Typo.body2" Style="color: #e2e8f0;">@rep.NombreDenunciante</MudText>
+                            <MudText Typo="Typo.caption" Style="color: #94a3b8;">@rep.EmailDenunciante</MudText>
+                        </MudTd>
+                        <MudTd DataLabel="Motivo y Detalle">
+                            <MudText Typo="Typo.body2" Style="font-weight: 700; color: #fca5a5;">@rep.Motivo</MudText>
+                            <MudText Typo="Typo.caption" Style="color: #cbd5e1; white-space: pre-wrap;">@rep.Descripcion</MudText>
+                        </MudTd>
+                        <MudTd DataLabel="Fecha">
+                            <MudText Typo="Typo.caption" Style="color: #94a3b8;">@rep.FechaReporte.ToLocalTime().ToString("dd/MM/yyyy HH:mm")</MudText>
+                        </MudTd>
+                        <MudTd DataLabel="Estado">
+                            @if (string.Equals(rep.Estado, "Pendiente", StringComparison.OrdinalIgnoreCase))
+                            {
+                                <MudChip T="string" Size="Size.Small" Color="Color.Warning" Variant="Variant.Outlined">Pendiente</MudChip>
+                            }
+                            else if (string.Equals(rep.Estado, "Resuelto", StringComparison.OrdinalIgnoreCase))
+                            {
+                                <MudChip T="string" Size="Size.Small" Color="Color.Success" Variant="Variant.Outlined">Resuelto</MudChip>
+                            }
+                            else
+                            {
+                                <MudChip T="string" Size="Size.Small" Color="Color.Default" Variant="Variant.Outlined">@rep.Estado</MudChip>
+                            }
+                        </MudTd>
+                        <MudTd DataLabel="Acciones" Style="text-align: right; white-space: nowrap;">
+                            @if (string.Equals(rep.Estado, "Pendiente", StringComparison.OrdinalIgnoreCase))
+                            {
+                                <MudButton Size="Size.Small"
+                                           Variant="Variant.Outlined"
+                                           Color="Color.Success"
+                                           Disabled="@procesandoAccion"
+                                           OnClick='@(() => ResolverReporteAsync(rep, "Resuelto"))'
+                                           Style="text-transform: none; font-weight: 600; border-radius: 8px; margin-right: 4px;">
+                                    Resolver
+                                </MudButton>
+                                <MudButton Size="Size.Small"
+                                           Variant="Variant.Outlined"
+                                           Color="Color.Default"
+                                           Disabled="@procesandoAccion"
+                                           OnClick='@(() => ResolverReporteAsync(rep, "Desestimado"))'
+                                           Style="text-transform: none; font-weight: 600; border-radius: 8px; margin-right: 4px;">
+                                    Desestimar
+                                </MudButton>
+                            }
+
+                            @{
+                                var profReportado = profesionales.FirstOrDefault(p => p.IdUsuario == rep.IdUsuarioDenunciado);
+                            }
+                            @if (profReportado != null && profReportado.Activo)
+                            {
+                                <MudButton Size="Size.Small"
+                                           Variant="Variant.Outlined"
+                                           Color="Color.Error"
+                                           Disabled="@procesandoAccion"
+                                           OnClick="@(() => AbrirConfirmacionEstado(profReportado))"
+                                           Style="text-transform: none; font-weight: 600; border-radius: 8px;">
+                                    Dar de baja
+                                </MudButton>
+                            }
+                        </MudTd>
+                    </RowTemplate>
+
+                    <NoRecordsContent>
+                        <div class="pa-8 text-center">
+                            <MudIcon Icon="@Icons.Material.Rounded.OutlinedFlag" Size="Size.Large" Style="color: #475569;" />
+                            <MudText Typo="Typo.subtitle1" Style="color: #94a3b8;" Class="mt-2">
+                                No hay reportes de usuarios registrados por el momento.
+                            </MudText>
+                        </div>
+                    </NoRecordsContent>
+
+                    <PagerContent>
+                        <MudTablePager PageSizeOptions="new int[] { 15, 30, 50 }"
+                                       RowsPerPageString="Reportes por página:"
+                                       InfoFormat="{first_item}-{last_item} de {all_items}" />
+                    </PagerContent>
+                </MudTable>
+            }
 
         </MudContainer>
 
@@ -543,12 +677,15 @@
     };
 
     private bool cargando = true;
+    private string pestanaActiva = "reputacion";
     private string filtroTexto = string.Empty;
     private string filtroComportamiento = "todos";
 
     private List<ProfesionalEvaluacionVm> profesionales = new();
     private List<ResenaResponseDto> todasLasResenas = new();
+    private List<ReporteUsuarioResponseDto> reportes = new();
     private int totalResenasGlobales;
+    private int ReportesPendientesCount => reportes.Count(r => string.Equals(r.Estado, "Pendiente", StringComparison.OrdinalIgnoreCase));
 
     // Modal de Reseñas
     private bool mostrarModalResenas = false;
@@ -577,13 +714,15 @@
             var tProfs = ProfesionalService.ObtenerTodosAsync();
             var tResenas = ResenaService.ObtenerTodasAsync();
             var tCategorias = CategoriaService.ObtenerTodasAsync();
+            var tReportes = ResenaService.ObtenerReportesAsync();
 
-            await Task.WhenAll(tUsuarios, tProfs, tResenas, tCategorias);
+            await Task.WhenAll(tUsuarios, tProfs, tResenas, tCategorias, tReportes);
 
             var usuarios = tUsuarios.Result;
             var profsActivos = tProfs.Result;
             todasLasResenas = tResenas.Result;
             var categorias = tCategorias.Result;
+            reportes = tReportes.Result.OrderByDescending(r => r.FechaReporte).ToList();
 
             totalResenasGlobales = todasLasResenas.Count;
 
@@ -757,6 +896,31 @@
     {
         mostrarModalConfirmacion = false;
         profesionalParaCambioEstado = null;
+    }
+
+    private async Task ResolverReporteAsync(ReporteUsuarioResponseDto reporte, string nuevoEstado)
+    {
+        procesandoAccion = true;
+        StateHasChanged();
+
+        try
+        {
+            var ok = await ResenaService.ResolverReporteAsync(reporte.IdReporte, nuevoEstado);
+            if (ok)
+            {
+                reporte.Estado = nuevoEstado;
+                Snackbar.Add($"Reporte #{reporte.IdReporte} marcado como {nuevoEstado}.", Severity.Success);
+            }
+            else
+            {
+                Snackbar.Add("No se pudo actualizar el estado del reporte.", Severity.Error);
+            }
+        }
+        finally
+        {
+            procesandoAccion = false;
+            StateHasChanged();
+        }
     }
 
     private async Task ConfirmarCambioEstadoAsync()

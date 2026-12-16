@@ -3,6 +3,7 @@ using OficiosApp.Shared.Dtos.HorariosAtencion;
 using OficiosApp.Shared.Dtos.Notificaciones;
 using OficiosApp.Shared.Dtos.Portfolio;
 using OficiosApp.Shared.Dtos.Profesionales;
+using OficiosApp.Shared.Dtos.Reportes;
 using OficiosApp.Shared.Dtos.Zonas;
 
 namespace OficiosApp.Mobile.Services;
@@ -39,4 +40,7 @@ public interface IProfesionalMobileService
     Task<bool> MarcarNotificacionLeidaAsync(int idNotificacion);
     Task<bool> MarcarTodasNotificacionesLeidasAsync();
     Task<bool> EliminarNotificacionAsync(int idNotificacion);
+
+    // Reportes de usuarios
+    Task<(bool Exito, string Mensaje)> CrearReporteAsync(CrearReporteDto dto);
 }
