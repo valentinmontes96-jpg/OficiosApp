@@ -21,6 +21,7 @@ public static class DependencyInjection
         services.AddScoped<IZonaService, ZonaService>();
         services.AddScoped<IHorarioAtencionService, HorarioAtencionService>();
         services.AddScoped<IFotoPortfolioService, FotoPortfolioService>();
+        services.AddScoped<IFavoritoService, FavoritoService>();
         services.AddScoped<INotificacionService, NotificacionService>();
         services.AddScoped<IReporteUsuarioService, ReporteUsuarioService>();
         services.AddScoped<IRolService, RolService>();

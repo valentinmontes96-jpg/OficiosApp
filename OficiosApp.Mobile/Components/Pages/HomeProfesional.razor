@@ -45,6 +45,19 @@
 
         <div class="flex items-center gap-1">
             <button type="button"
+                    @onclick='() => Nav.NavigateTo("/notificaciones")'
+                    class="relative p-2 text-white hover:bg-slate-800 active:bg-slate-700 rounded-lg transition-colors flex items-center justify-center text-base"
+                    title="Notificaciones">
+                <span>🔔</span>
+                @if (notificacionesNoLeidas > 0)
+                {
+                    <span class="absolute top-1 right-1 min-w-[16px] h-4 px-1 rounded-full bg-red-500 text-white text-[10px] font-extrabold flex items-center justify-center leading-none shadow-sm">
+                        @(notificacionesNoLeidas > 9 ? "9+" : notificacionesNoLeidas.ToString())
+                    </span>
+                }
+            </button>
+
+            <button type="button"
                     @onclick="AlternarTema"
                     class="p-2 text-white hover:bg-slate-800 active:bg-slate-700 rounded-lg transition-colors flex items-center justify-center text-base"
                     title="@(esOscuro ? "Cambiar a modo claro" : "Cambiar a modo oscuro")">
@@ -92,146 +105,44 @@
             </div>
         </div>
 
-        <!-- 2. Resumen de Citas (Pendientes / Hoy / Completadas) -->
-        <div class="grid grid-cols-3 gap-2.5">
-            <div @onclick='() => filtroActivo = "pendientes"'
-                 class="bg-white p-3 rounded-xl shadow-sm border cursor-pointer transition-all @(filtroActivo == "pendientes" ? "border-amber-500 ring-2 ring-amber-100" : "border-gray-200")">
-                <span class="text-xs font-semibold text-amber-600 block">Pendientes</span>
-                <span class="text-2xl font-black text-gray-900">@CitasPendientes.Count</span>
-                <span class="text-[10px] text-gray-400 block">Por confirmar</span>
-            </div>
-
-            <div @onclick='() => filtroActivo = "confirmadas"'
-                 class="bg-white p-3 rounded-xl shadow-sm border cursor-pointer transition-all @(filtroActivo == "confirmadas" ? "border-blue-500 ring-2 ring-blue-100" : "border-gray-200")">
-                <span class="text-xs font-semibold text-blue-600 block">Hoy / Agenda</span>
-                <span class="text-2xl font-black text-gray-900">@CitasConfirmadas.Count</span>
-                <span class="text-[10px] text-gray-400 block">@CitasDeHoyCount para hoy</span>
-            </div>
-
-            <div @onclick='() => filtroActivo = "completadas"'
-                 class="bg-white p-3 rounded-xl shadow-sm border cursor-pointer transition-all @(filtroActivo == "completadas" ? "border-emerald-500 ring-2 ring-emerald-100" : "border-gray-200")">
-                <span class="text-xs font-semibold text-emerald-600 block">Finalizadas</span>
-                <span class="text-2xl font-black text-gray-900">@CitasCompletadas.Count</span>
-                <span class="text-[10px] text-gray-400 block">Completadas</span>
-            </div>
-        </div>
-
-        <!-- 3. Solicitudes Entrantes / Próximas Citas -->
-        <div>
-            <div class="flex items-center justify-between mb-3">
-                <h2 class="font-bold text-gray-800 text-base">
-                    @(filtroActivo == "pendientes" ? "Solicitudes Entrantes" :
-                      filtroActivo == "confirmadas" ? "Próximas Citas Confirmadas" :
-                      "Trabajos Finalizados")
-                </h2>
-                <div class="flex items-center gap-3">
-                    <button type="button"
-                            @onclick="CargarDatosAsync"
-                            class="text-xs text-gray-500 font-semibold hover:underline">
-                        ↻ Actualizar
-                    </button>
-                    <button type="button"
-                            @onclick='() => Nav.NavigateTo("/solicitudes-profesional")'
-                            class="text-xs text-blue-600 font-bold hover:underline">
-                        Ver todas →
-                    </button>
+        <!-- 2. Cartel de acceso directo a la pantalla de Solicitudes -->
+        <button type="button"
+                @onclick='() => Nav.NavigateTo("/solicitudes-profesional")'
+                class="w-full p-4 rounded-2xl shadow-sm border transition-all active:scale-95 text-left flex items-center justify-between gap-3 @(CitasPendientes.Count > 0 ? "bg-amber-50 border-amber-400" : "bg-white border-gray-200 hover:border-blue-300")">
+            <div class="flex items-center gap-3 min-w-0">
+                <div class="w-11 h-11 rounded-xl flex items-center justify-center text-2xl shrink-0 @(CitasPendientes.Count > 0 ? "bg-amber-400 text-slate-950" : "bg-blue-50 text-blue-600")">
+                    📋
                 </div>
-            </div>
-
-            @if (cargando)
-            {
-                <div class="flex flex-col justify-center items-center py-10 bg-white rounded-2xl border border-gray-200">
-                    <div class="animate-spin rounded-full h-7 w-7 border-b-2 border-slate-800 mb-2"></div>
-                    <span class="text-gray-500 text-xs font-medium">Cargando tus solicitudes...</span>
-                </div>
-            }
-            else if (CitasMostradas.Count == 0)
-            {
-                <div class="bg-white p-6 rounded-2xl text-center shadow-sm border border-gray-200">
-                    <span class="text-3xl block mb-2">📭</span>
-                    <p class="text-gray-600 text-sm font-medium">
-                        @(filtroActivo == "pendientes"
-                            ? "No tenés solicitudes pendientes de confirmar."
-                            : filtroActivo == "confirmadas"
-                                ? "No tenés citas confirmadas en agenda."
-                                : "Aún no registrás trabajos finalizados.")
-                    </p>
-                </div>
-            }
-            else
-            {
-                <div class="space-y-3">
-                    @foreach (var cita in CitasMostradas)
+                <div class="min-w-0">
+                    @if (cargando)
                     {
-                        <div class="bg-white p-4 rounded-xl shadow-sm border border-gray-200 space-y-2.5">
-                            <div class="flex items-center justify-between">
-                                <span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold @ObtenerClaseBadgeEstado(cita.IdEstadoCita)">
-                                    @ObtenerNombreEstado(cita.IdEstadoCita)
-                                </span>
-                                <span class="text-xs text-gray-500 font-medium">
-                                    📅 @cita.FechaServicioPactada.ToString("dd/MM/yyyy HH:mm")
-                                </span>
-                            </div>
-
-                            <p class="text-sm font-bold text-gray-800 leading-snug">
-                                @cita.DescripcionProblema
-                            </p>
-
-                            <div class="text-xs text-gray-700 bg-slate-50 px-3 py-2 rounded-xl border border-slate-200/80 space-y-0.5">
-                                <p class="font-extrabold text-gray-900">
-                                    👤 Cliente: @(string.IsNullOrWhiteSpace(cita.NombreCliente) ? "Usuario registrado" : cita.NombreCliente)
-                                </p>
-                                @if (!string.IsNullOrWhiteSpace(cita.TelefonoCliente))
-                                {
-                                    <p class="text-[11px] text-gray-600">📞 @cita.TelefonoCliente</p>
-                                }
-                                @if (!string.IsNullOrWhiteSpace(cita.EmailCliente))
-                                {
-                                    <p class="text-[11px] text-gray-600">✉️ @cita.EmailCliente</p>
-                                }
-                            </div>
-
-                            <div class="text-xs text-gray-700 space-y-1">
-                                @if (!string.IsNullOrWhiteSpace(cita.LocalidadServicio))
-                                {
-                                    <p class="font-bold text-blue-700">🏙️ Localidad: @cita.LocalidadServicio</p>
-                                }
-                                <p class="text-gray-600">📍 Dirección: @cita.CalleServicio</p>
-                            </div>
-
-                            @if (cita.IdEstadoCita == 1)
-                            {
-                                <div class="grid grid-cols-2 gap-2 pt-2 border-t border-gray-100">
-                                    <button type="button"
-                                            disabled="@procesandoCita"
-                                            @onclick="() => AceptarCita(cita.IdCita)"
-                                            class="py-2 bg-emerald-600 hover:bg-emerald-700 active:scale-95 text-white font-bold rounded-lg text-xs transition-all disabled:opacity-50">
-                                        ✓ Aceptar
-                                    </button>
-                                    <button type="button"
-                                            disabled="@procesandoCita"
-                                            @onclick="() => RechazarCita(cita.IdCita)"
-                                            class="py-2 bg-red-50 hover:bg-red-100 active:scale-95 text-red-600 border border-red-200 font-bold rounded-lg text-xs transition-all disabled:opacity-50">
-                                        ✕ Rechazar
-                                    </button>
-                                </div>
-                            }
-                            else if (cita.IdEstadoCita == 2)
-                            {
-                                <div class="pt-2 border-t border-gray-100 flex justify-end">
-                                    <button type="button"
-                                            disabled="@procesandoCita"
-                                            @onclick="() => CompletarCita(cita.IdCita)"
-                                            class="px-4 py-2 bg-blue-600 hover:bg-blue-700 active:scale-95 text-white font-bold rounded-lg text-xs transition-all disabled:opacity-50">
-                                        ✓ Marcar como Completada
-                                    </button>
-                                </div>
-                            }
-                        </div>
+                        <span class="block text-sm font-extrabold text-gray-800 leading-tight">Cargando tus citas...</span>
+                        <span class="block text-xs text-gray-500 mt-0.5">Sincronizando solicitudes</span>
+                    }
+                    else if (CitasPendientes.Count > 0)
+                    {
+                        <span class="block text-sm font-extrabold text-amber-900 leading-tight">
+                            Tenés @CitasPendientes.Count @(CitasPendientes.Count == 1 ? "solicitud pendiente" : "solicitudes pendientes")
+                        </span>
+                        <span class="block text-xs text-amber-800/80 mt-0.5">
+                            @CitasConfirmadas.Count confirmadas · @CitasCompletadas.Count finalizadas — Tocá para gestionar
+                        </span>
+                    }
+                    else
+                    {
+                        <span class="block text-sm font-extrabold text-gray-800 leading-tight">
+                            Solicitudes y Agenda (@citas.Count @(citas.Count == 1 ? "cita" : "citas"))
+                        </span>
+                        <span class="block text-xs text-gray-500 mt-0.5">
+                            @(citas.Count == 0
+                                ? "Todavía no tenés citas. Entrá acá para ver tus solicitudes."
+                                : $"{CitasConfirmadas.Count} confirmadas ({CitasDeHoyCount} hoy) · {CitasCompletadas.Count} finalizadas")
+                        </span>
                     }
                 </div>
-            }
-        </div>
+            </div>
+            <span class="text-lg font-extrabold shrink-0 @(CitasPendientes.Count > 0 ? "text-amber-700" : "text-blue-600")">→</span>
+        </button>
 
         <!-- 4. Contratar Servicios como Cliente -->
         <div class="bg-gradient-to-r from-blue-600 to-indigo-600 text-white p-4 rounded-2xl shadow-sm space-y-3">
@@ -339,10 +250,9 @@
     private bool disponibleUrgencia = false;
     private bool actualizandoGuardia = false;
     private bool cargando = true;
-    private bool procesandoCita = false;
     private bool errorFotoHeader = false;
     private bool esOscuro = false;
-    private string filtroActivo = "pendientes";
+    private int notificacionesNoLeidas = 0;
 
     private string? FotoHeaderVisible =>
         !string.IsNullOrWhiteSpace(ModoUsuario.FotoPerfilActual)
@@ -361,13 +271,6 @@
     private int CitasDeHoyCount =>
         CitasConfirmadas.Count(c => c.FechaServicioPactada.Date == DateTime.Today);
 
-    private List<CitaResponseDto> CitasMostradas => filtroActivo switch
-    {
-        "confirmadas" => CitasConfirmadas,
-        "completadas" => CitasCompletadas,
-        _ => CitasPendientes
-    };
-
     protected override async Task OnInitializedAsync()
     {
         var idRol = await AuthService.ObtenerIdRolAsync();
@@ -382,6 +285,7 @@
         idUsuario = await AuthService.ObtenerIdUsuarioAsync();
 
         await CargarDatosAsync();
+        notificacionesNoLeidas = await ProfesionalService.ContarNotificacionesNoLeidasAsync();
     }
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
@@ -439,6 +343,7 @@
         }
 
         citas = await tareaCitas;
+        notificacionesNoLeidas = await ProfesionalService.ContarNotificacionesNoLeidasAsync();
         cargando = false;
     }
 
@@ -468,49 +373,11 @@
         actualizandoGuardia = false;
     }
 
-    private Task AceptarCita(int idCita) =>
-        CambiarEstadoCita(idCita, 2, "Cita confirmada por el profesional.");
-
-    private Task RechazarCita(int idCita) =>
-        CambiarEstadoCita(idCita, 3, "Solicitud rechazada por el profesional.");
-
-    private Task CompletarCita(int idCita) =>
-        CambiarEstadoCita(idCita, 4, "Trabajo finalizado por el profesional.");
-
-    private async Task CambiarEstadoCita(int idCita, int nuevoEstadoId, string observaciones)
-    {
-        procesandoCita = true;
-        var exito = await CitaService.CambiarEstadoCitaAsync(idCita, nuevoEstadoId, observaciones);
-        if (exito)
-        {
-            citas = await CitaService.ObtenerMisCitasProfesionalAsync();
-        }
-        procesandoCita = false;
-    }
-
     private async Task CerrarSesion()
     {
         ModoUsuario.LimpiarSesion();
         await AuthService.LogoutAsync();
         Nav.NavigateTo("/", replace: true);
     }
-
-    private static string ObtenerNombreEstado(int idEstado) => idEstado switch
-    {
-        1 => "Pendiente",
-        2 => "Confirmada",
-        3 => "Cancelada",
-        4 => "Completada",
-        _ => $"Estado #{idEstado}"
-    };
-
-    private static string ObtenerClaseBadgeEstado(int idEstado) => idEstado switch
-    {
-        1 => "bg-amber-100 text-amber-800",
-        2 => "bg-blue-100 text-blue-800",
-        3 => "bg-red-100 text-red-700",
-        4 => "bg-emerald-100 text-emerald-800",
-        _ => "bg-gray-100 text-gray-700"
-    };
 }
 

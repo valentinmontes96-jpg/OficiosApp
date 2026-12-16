@@ -1,21 +1,95 @@
+@using System.Globalization
+@using System.Text
 @using OficiosApp.Shared.Dtos.Zonas
 
-<div class="flex items-center gap-2 bg-white border border-gray-200 rounded-xl px-3 py-2">
-    <span class="text-base">📍</span>
-    <select class="flex-1 text-xs font-semibold text-gray-800 bg-transparent outline-none"
-            value="@Value"
-            @onchange="AlCambiar">
-        <option value="0">@TextoTodas</option>
-        @foreach (var grupo in Grupos)
+<div class="relative">
+    <div class="flex items-center gap-2 bg-white border rounded-xl px-3 py-2 transition-colors @(abierto ? "border-blue-500 ring-2 ring-blue-100" : "border-gray-200") @(Disabled ? "opacity-60 bg-gray-100" : "")">
+        <span class="text-base shrink-0">📍</span>
+        <input type="text"
+               value="@textoInput"
+               disabled="@Disabled"
+               placeholder="@PlaceholderActual"
+               @onfocus="AlEnfocar"
+               @oninput="AlEscribir"
+               @onblur="AlPerderFoco"
+               autocomplete="off"
+               class="flex-1 min-w-0 text-xs font-semibold text-gray-800 bg-transparent outline-none placeholder:text-gray-400 placeholder:font-medium" />
+
+        @if (!Disabled && (Value != 0 || !string.IsNullOrWhiteSpace(textoBusqueda)))
         {
-            <optgroup label="@grupo.Key">
-                @foreach (var z in grupo.OrderBy(z => z.Nombre))
-                {
-                    <option value="@z.IdZona">@z.Nombre</option>
-                }
-            </optgroup>
+            <button type="button"
+                    @onmousedown:preventDefault="true"
+                    @onmousedown="LimpiarSeleccion"
+                    title="Limpiar ciudad"
+                    class="text-gray-400 hover:text-gray-600 text-xs font-bold px-1 shrink-0">
+                ✕
+            </button>
         }
-    </select>
+
+        <button type="button"
+                disabled="@Disabled"
+                @onmousedown:preventDefault="true"
+                @onmousedown="AlternarLista"
+                title="Mostrar ciudades"
+                class="text-gray-400 hover:text-gray-600 text-[11px] font-bold px-0.5 shrink-0">
+            @(abierto ? "▲" : "▼")
+        </button>
+    </div>
+
+    @if (abierto && !Disabled)
+    {
+        <div class="absolute left-0 right-0 mt-1 bg-white border border-gray-200 rounded-xl shadow-lg max-h-56 overflow-y-auto z-40">
+            @if (MostrarOpcionTodas && string.IsNullOrWhiteSpace(textoBusqueda))
+            {
+                <button type="button"
+                        @onmousedown:preventDefault="true"
+                        @onmousedown="() => SeleccionarCiudad(0)"
+                        class="w-full text-left px-3 py-2 text-xs font-bold border-b border-gray-100 transition-colors flex items-center justify-between @(Value == 0 ? "bg-blue-50 text-blue-700" : "text-gray-700 hover:bg-slate-50")">
+                    <span>🌎 @TextoTodas</span>
+                    @if (Value == 0)
+                    {
+                        <span class="text-[11px]">✓</span>
+                    }
+                </button>
+            }
+
+            @if (!ZonasFiltradas.Any())
+            {
+                <div class="px-3 py-3 text-center text-[11px] text-gray-500">
+                    No se encontraron ciudades con "@textoBusqueda".
+                </div>
+            }
+            else
+            {
+                @foreach (var grupo in GruposFiltrados)
+                {
+                    <div class="px-3 py-1 bg-slate-50 text-[10px] font-extrabold uppercase tracking-wider text-gray-500 sticky top-0 border-b border-gray-100">
+                        @grupo.Key
+                    </div>
+                    @foreach (var z in grupo.OrderBy(z => z.Nombre))
+                    {
+                        var seleccionada = Value == z.IdZona;
+                        <button type="button"
+                                @onmousedown:preventDefault="true"
+                                @onmousedown="() => SeleccionarCiudad(z.IdZona)"
+                                class="w-full text-left px-3 py-2 text-xs transition-colors flex items-center justify-between border-b border-gray-50 last:border-b-0 @(seleccionada ? "bg-blue-50 text-blue-700 font-bold" : "text-gray-800 hover:bg-slate-50 font-medium")">
+                            <span class="truncate">
+                                @z.Nombre
+                                @if (!string.IsNullOrWhiteSpace(z.CodigoPostal))
+                                {
+                                    <span class="text-[10px] text-gray-400 font-normal ml-1">CP @z.CodigoPostal</span>
+                                }
+                            </span>
+                            @if (seleccionada)
+                            {
+                                <span class="text-[11px] shrink-0 ml-2">✓</span>
+                            }
+                        </button>
+                    }
+                }
+            }
+        </div>
+    }
 </div>
 
 @code {
@@ -23,20 +97,137 @@
     [Parameter] public int Value { get; set; }
     [Parameter] public EventCallback<int> ValueChanged { get; set; }
     [Parameter] public string TextoTodas { get; set; } = "Todas las ciudades";
+    [Parameter] public bool MostrarOpcionTodas { get; set; } = true;
+    [Parameter] public bool Disabled { get; set; } = false;
 
-    private IEnumerable<IGrouping<string, ZonaResponseDto>> Grupos =>
-        Zonas
+    private bool abierto = false;
+    private bool editando = false;
+    private string textoBusqueda = string.Empty;
+    private string textoInput = string.Empty;
+
+    private string PlaceholderActual =>
+        MostrarOpcionTodas
+            ? $"{TextoTodas} (escribí para buscar...)"
+            : TextoTodas;
+
+    protected override void OnParametersSet()
+    {
+        if (!editando)
+        {
+            SincronizarTextoConValor();
+        }
+    }
+
+    private void SincronizarTextoConValor()
+    {
+        if (Value == 0)
+        {
+            textoInput = string.Empty;
+            return;
+        }
+
+        var actual = Zonas.FirstOrDefault(z => z.IdZona == Value);
+        textoInput = actual != null ? actual.NombreCompleto : string.Empty;
+    }
+
+    private void AlEnfocar()
+    {
+        if (Disabled) return;
+        abierto = true;
+        editando = true;
+        textoBusqueda = string.Empty;
+        textoInput = string.Empty;
+    }
+
+    private void AlEscribir(ChangeEventArgs e)
+    {
+        textoBusqueda = e.Value?.ToString() ?? string.Empty;
+        textoInput = textoBusqueda;
+        editando = true;
+        abierto = true;
+    }
+
+    private void AlPerderFoco()
+    {
+        abierto = false;
+        editando = false;
+        textoBusqueda = string.Empty;
+        SincronizarTextoConValor();
+    }
+
+    private void AlternarLista()
+    {
+        if (Disabled) return;
+        if (abierto)
+        {
+            AlPerderFoco();
+        }
+        else
+        {
+            AlEnfocar();
+        }
+    }
+
+    private async Task LimpiarSeleccion()
+    {
+        textoBusqueda = string.Empty;
+        textoInput = string.Empty;
+        editando = false;
+        abierto = false;
+
+        if (Value != 0)
+        {
+            Value = 0;
+            await ValueChanged.InvokeAsync(0);
+        }
+    }
+
+    private async Task SeleccionarCiudad(int idZona)
+    {
+        Value = idZona;
+        textoBusqueda = string.Empty;
+        editando = false;
+        abierto = false;
+        SincronizarTextoConValor();
+        await ValueChanged.InvokeAsync(idZona);
+    }
+
+    private IEnumerable<ZonaResponseDto> ZonasFiltradas
+    {
+        get
+        {
+            if (string.IsNullOrWhiteSpace(textoBusqueda))
+                return Zonas;
+
+            var termino = Normalizar(textoBusqueda);
+            return Zonas.Where(z =>
+                Normalizar(z.Nombre).Contains(termino, StringComparison.OrdinalIgnoreCase) ||
+                Normalizar(z.Provincia).Contains(termino, StringComparison.OrdinalIgnoreCase) ||
+                (!string.IsNullOrWhiteSpace(z.CodigoPostal) &&
+                 z.CodigoPostal.Contains(textoBusqueda.Trim(), StringComparison.OrdinalIgnoreCase)));
+        }
+    }
+
+    private IEnumerable<IGrouping<string, ZonaResponseDto>> GruposFiltrados =>
+        ZonasFiltradas
             .GroupBy(z => string.IsNullOrWhiteSpace(z.Provincia) ? "Otras" : z.Provincia)
             .OrderBy(g => g.Key == "Otras" ? 1 : 0)
             .ThenBy(g => g.Key);
 
-    private async Task AlCambiar(ChangeEventArgs e)
+    private static string Normalizar(string? texto)
     {
-        if (int.TryParse(e.Value?.ToString(), out var id))
+        if (string.IsNullOrWhiteSpace(texto))
+            return string.Empty;
+
+        var formD = texto.Trim().Normalize(NormalizationForm.FormD);
+        var sb = new StringBuilder(formD.Length);
+        foreach (var ch in formD)
         {
-            Value = id;
-            await ValueChanged.InvokeAsync(id);
+            if (CharUnicodeInfo.GetUnicodeCategory(ch) != UnicodeCategory.NonSpacingMark)
+            {
+                sb.Append(ch);
+            }
         }
+        return sb.ToString().Normalize(NormalizationForm.FormC);
     }
 }
-

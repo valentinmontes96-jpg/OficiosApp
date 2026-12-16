@@ -119,6 +119,25 @@ public class CitaService : ICitaService
         };
 
         await _unitOfWork.HistorialEstadosCita.AgregarAsync(historialInicial);
+
+        var clienteUsuario = await _unitOfWork.Usuarios.ObtenerPorIdAsync(idUsuarioCliente);
+        var nombreCli = clienteUsuario != null
+            ? $"{clienteUsuario.Nombre} {clienteUsuario.Apellido}".Trim()
+            : "Un cliente";
+        var mensajeNotif = $"{nombreCli} solicitó un turno para el {nuevaCita.FechaServicioPactada:dd/MM HH:mm} ({nuevaCita.DireccionServicio}).";
+        if (mensajeNotif.Length > 250) mensajeNotif = mensajeNotif[..247] + "...";
+
+        await _unitOfWork.Notificaciones.AgregarAsync(new Notificacion
+        {
+            IdUsuarioDestinatario = nuevaCita.IdUsuarioProfesional,
+            Titulo = "Nueva solicitud de cita",
+            Mensaje = mensajeNotif,
+            Tipo = "Cita",
+            ReferenciaId = nuevaCita.IdCita,
+            Leida = false,
+            FechaCreacion = DateTime.UtcNow
+        });
+
         await _unitOfWork.GuardarCambiosAsync();
 
         _logger.LogInformation("Cita {IdCita} creada. Historial inicial registrado con usuario {IdUsuario}", nuevaCita.IdCita, idUsuarioCliente);
@@ -186,6 +205,28 @@ public class CitaService : ICitaService
         };
 
         await _unitOfWork.HistorialEstadosCita.AgregarAsync(entradaHistorial);
+
+        var idDestinatario = idUsuarioAccion == cita.IdUsuarioProfesional
+            ? cita.IdUsuarioCliente
+            : cita.IdUsuarioProfesional;
+
+        var estadoEntidad = await _unitOfWork.EstadosCita.ObtenerPorIdAsync(nuevoIdEstado);
+        var nombreEstado = estadoEntidad?.Nombre ?? ResolverNombreEstadoFallback(nuevoIdEstado);
+        var textoObs = string.IsNullOrWhiteSpace(observaciones) ? "" : $" Motivo: {observaciones.Trim()}";
+        var mensajeCambio = $"La cita #{cita.IdCita} ({cita.FechaServicioPactada:dd/MM HH:mm}) cambió a estado {nombreEstado}.{textoObs}";
+        if (mensajeCambio.Length > 250) mensajeCambio = mensajeCambio[..247] + "...";
+
+        await _unitOfWork.Notificaciones.AgregarAsync(new Notificacion
+        {
+            IdUsuarioDestinatario = idDestinatario,
+            Titulo = $"Cita {nombreEstado}",
+            Mensaje = mensajeCambio,
+            Tipo = "Cita",
+            ReferenciaId = cita.IdCita,
+            Leida = false,
+            FechaCreacion = DateTime.UtcNow
+        });
+
         await _unitOfWork.GuardarCambiosAsync();
 
         _logger.LogInformation("Cita {IdCita}: Estado cambiado de {EstadoAnterior} a {NuevoEstado} por usuario {IdUsuario}",

@@ -1,4 +1,6 @@
+using OficiosApp.Shared.Dtos.Favoritos;
 using OficiosApp.Shared.Dtos.HorariosAtencion;
+using OficiosApp.Shared.Dtos.Notificaciones;
 using OficiosApp.Shared.Dtos.Portfolio;
 using OficiosApp.Shared.Dtos.Profesionales;
 using OficiosApp.Shared.Dtos.Zonas;
@@ -24,4 +26,17 @@ public interface IProfesionalMobileService
     Task<(bool Exito, string Mensaje)> GuardarFotoPerfilAsync(int idProfesional, string imagenUrl);
     Task<(bool Exito, string Mensaje)> AgregarFotoTrabajoAsync(string imagenUrl, string? descripcion);
     Task<bool> EliminarFotoPortfolioAsync(int idFoto);
+
+    // Favoritos del cliente
+    Task<List<FavoritoResponseDto>> ObtenerMisFavoritosAsync();
+    Task<bool> EsFavoritoAsync(int idProfesional);
+    Task<(bool Exito, string Mensaje)> AgregarFavoritoAsync(int idProfesional);
+    Task<(bool Exito, string Mensaje)> EliminarFavoritoAsync(int idProfesional);
+
+    // Notificaciones internas (bandeja de la campanita)
+    Task<List<NotificacionResponseDto>> ObtenerMisNotificacionesAsync(bool soloNoLeidas = false);
+    Task<int> ContarNotificacionesNoLeidasAsync();
+    Task<bool> MarcarNotificacionLeidaAsync(int idNotificacion);
+    Task<bool> MarcarTodasNotificacionesLeidasAsync();
+    Task<bool> EliminarNotificacionAsync(int idNotificacion);
 }

@@ -30,6 +30,33 @@
     </header>
 
     <main class="p-4 flex-1 overflow-y-auto space-y-4">
+        <!-- Resumen de Citas (Pendientes / Confirmadas / Finalizadas) -->
+        <div class="grid grid-cols-3 gap-2.5">
+            <button type="button"
+                    @onclick="() => estadoFiltro = 1"
+                    class="bg-white p-3 rounded-xl shadow-sm border transition-all text-left active:scale-95 @(estadoFiltro == 1 ? "border-amber-500 ring-2 ring-amber-100" : "border-gray-200")">
+                <span class="text-xs font-semibold text-amber-600 block">Pendientes</span>
+                <span class="text-2xl font-black text-gray-900">@citas.Count(c => c.IdEstadoCita == 1)</span>
+                <span class="text-[10px] text-gray-400 block">Por confirmar</span>
+            </button>
+
+            <button type="button"
+                    @onclick="() => estadoFiltro = 2"
+                    class="bg-white p-3 rounded-xl shadow-sm border transition-all text-left active:scale-95 @(estadoFiltro == 2 ? "border-blue-500 ring-2 ring-blue-100" : "border-gray-200")">
+                <span class="text-xs font-semibold text-blue-600 block">Confirmadas</span>
+                <span class="text-2xl font-black text-gray-900">@citas.Count(c => c.IdEstadoCita == 2)</span>
+                <span class="text-[10px] text-gray-400 block">@citas.Count(c => c.IdEstadoCita == 2 && c.FechaServicioPactada.Date == DateTime.Today) para hoy</span>
+            </button>
+
+            <button type="button"
+                    @onclick="() => estadoFiltro = 4"
+                    class="bg-white p-3 rounded-xl shadow-sm border transition-all text-left active:scale-95 @(estadoFiltro == 4 ? "border-emerald-500 ring-2 ring-emerald-100" : "border-gray-200")">
+                <span class="text-xs font-semibold text-emerald-600 block">Finalizadas</span>
+                <span class="text-2xl font-black text-gray-900">@citas.Count(c => c.IdEstadoCita == 4)</span>
+                <span class="text-[10px] text-gray-400 block">Completadas</span>
+            </button>
+        </div>
+
         <!-- Buscador rápido -->
         <div>
             <input type="text"

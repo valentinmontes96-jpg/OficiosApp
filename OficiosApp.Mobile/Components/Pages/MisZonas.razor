@@ -1,4 +1,6 @@
 @page "/mis-zonas"
+@using System.Globalization
+@using System.Text
 @using OficiosApp.Shared.Dtos.Zonas
 @using OficiosApp.Mobile.Services
 @inject IProfesionalMobileService ProfesionalService
@@ -77,31 +79,59 @@
             <div class="bg-white p-3.5 rounded-2xl border border-gray-200 shadow-sm space-y-3">
                 <div>
                     <label class="block text-[11px] font-extrabold uppercase tracking-wider text-gray-500 mb-1">
-                        1. Provincia
+                        🔍 Buscar ciudad directamente (en cualquier provincia)
                     </label>
-                    <select class="w-full p-2.5 rounded-xl border border-gray-200 bg-slate-50 text-xs font-bold text-gray-800 outline-none focus:border-amber-500"
-                            value="@provinciaSeleccionada"
-                            @onchange="CambiarProvincia">
-                        @foreach (var prov in ProvinciasDisponibles)
+                    <div class="relative flex items-center">
+                        <input type="text"
+                               @bind="busquedaCiudad"
+                               @bind:event="oninput"
+                               placeholder="Escribí nombre de ciudad, provincia o CP..."
+                               class="w-full p-2.5 pr-8 rounded-xl border border-gray-200 bg-slate-50 text-xs font-medium text-gray-800 outline-none focus:border-amber-500" />
+                        @if (!string.IsNullOrWhiteSpace(busquedaCiudad))
                         {
-                            var totalProv = ContarCiudadesEnProvincia(prov);
-                            var selProv = ContarSeleccionadasEnProvincia(prov);
-                            <option value="@prov">
-                                @prov @(totalProv > 0 ? $"({totalProv} ciudades{(selProv > 0 ? $" · {selProv} elegidas" : "")})" : "(sin ciudades cargadas)")
-                            </option>
+                            <button type="button"
+                                    @onclick="() => busquedaCiudad = string.Empty"
+                                    class="absolute right-2.5 text-gray-400 hover:text-gray-600 text-xs font-bold">
+                                ✕
+                            </button>
                         }
-                        @if (TieneZonasSinProvincia)
-                        {
-                            <option value="@ClaveSinProvincia">Otras localidades previas</option>
-                        }
-                    </select>
+                    </div>
+                    @if (!string.IsNullOrWhiteSpace(busquedaCiudad))
+                    {
+                        <span class="block text-[10px] text-amber-700 font-semibold mt-1">
+                            Mostrando coincidencias en todas las provincias (@CiudadesFiltradas.Count).
+                        </span>
+                    }
                 </div>
 
-                <div>
-                    <div class="flex items-center justify-between mb-1">
-                        <label class="text-[11px] font-extrabold uppercase tracking-wider text-gray-500">
-                            2. Ciudades de @(provinciaSeleccionada == ClaveSinProvincia ? "Otras localidades" : provinciaSeleccionada)
+                @if (string.IsNullOrWhiteSpace(busquedaCiudad))
+                {
+                    <div>
+                        <label class="block text-[11px] font-extrabold uppercase tracking-wider text-gray-500 mb-1">
+                            O filtrá por Provincia
                         </label>
+                        <select class="w-full p-2.5 rounded-xl border border-gray-200 bg-slate-50 text-xs font-bold text-gray-800 outline-none focus:border-amber-500"
+                                value="@provinciaSeleccionada"
+                                @onchange="CambiarProvincia">
+                            @foreach (var prov in ProvinciasDisponibles)
+                            {
+                                var totalProv = ContarCiudadesEnProvincia(prov);
+                                var selProv = ContarSeleccionadasEnProvincia(prov);
+                                <option value="@prov">
+                                    @prov @(totalProv > 0 ? $"({totalProv} ciudades{(selProv > 0 ? $" · {selProv} elegidas" : "")})" : "(sin ciudades cargadas)")
+                                </option>
+                            }
+                            @if (TieneZonasSinProvincia)
+                            {
+                                <option value="@ClaveSinProvincia">Otras localidades previas</option>
+                            }
+                        </select>
+                    </div>
+
+                    <div class="flex items-center justify-between pt-0.5">
+                        <span class="text-[11px] font-extrabold uppercase tracking-wider text-gray-500">
+                            Ciudades de @(provinciaSeleccionada == ClaveSinProvincia ? "Otras localidades" : provinciaSeleccionada)
+                        </span>
 
                         @if (CiudadesDeProvinciaActual.Count > 0)
                         {
@@ -123,21 +153,15 @@
                             }
                         }
                     </div>
-
-                    <input type="text"
-                           @bind="busquedaCiudad"
-                           @bind:event="oninput"
-                           placeholder="Buscar ciudad o código postal..."
-                           class="w-full p-2.5 rounded-xl border border-gray-200 bg-slate-50 text-xs text-gray-800 outline-none focus:border-amber-500" />
-                </div>
+                }
             </div>
 
-            <!-- Listado de ciudades de la provincia elegida -->
-            @if (CiudadesDeProvinciaActual.Count == 0)
+            <!-- Listado de ciudades -->
+            @if (string.IsNullOrWhiteSpace(busquedaCiudad) && CiudadesDeProvinciaActual.Count == 0)
             {
                 <div class="bg-white p-5 rounded-2xl text-center border border-gray-200">
                     <p class="text-xs font-bold text-gray-700">Esta provincia aún no tiene ciudades cargadas.</p>
-                    <p class="text-[11px] text-gray-500 mt-1">Probá eligiendo La Pampa u otra provincia habilitada.</p>
+                    <p class="text-[11px] text-gray-500 mt-1">Probá escribiendo el nombre de una ciudad arriba o eligiendo La Pampa.</p>
                 </div>
             }
             else if (CiudadesFiltradas.Count == 0)
@@ -232,14 +256,39 @@
                    .OrderBy(z => z.Nombre)
                    .ToList();
 
-    private List<ZonaResponseDto> CiudadesFiltradas =>
-        string.IsNullOrWhiteSpace(busquedaCiudad)
-            ? CiudadesDeProvinciaActual
-            : CiudadesDeProvinciaActual
+    private List<ZonaResponseDto> CiudadesFiltradas
+    {
+        get
+        {
+            if (string.IsNullOrWhiteSpace(busquedaCiudad))
+                return CiudadesDeProvinciaActual;
+
+            var termino = NormalizarTexto(busquedaCiudad);
+            return zonas
                 .Where(z =>
-                    z.Nombre.Contains(busquedaCiudad.Trim(), StringComparison.OrdinalIgnoreCase) ||
+                    NormalizarTexto(z.Nombre).Contains(termino, StringComparison.OrdinalIgnoreCase) ||
+                    NormalizarTexto(z.Provincia).Contains(termino, StringComparison.OrdinalIgnoreCase) ||
                     (!string.IsNullOrWhiteSpace(z.CodigoPostal) && z.CodigoPostal.Contains(busquedaCiudad.Trim(), StringComparison.OrdinalIgnoreCase)))
+                .OrderBy(z => z.Provincia)
+                .ThenBy(z => z.Nombre)
                 .ToList();
+        }
+    }
+
+    private static string NormalizarTexto(string? texto)
+    {
+        if (string.IsNullOrWhiteSpace(texto))
+            return string.Empty;
+
+        var formD = texto.Trim().Normalize(NormalizationForm.FormD);
+        var sb = new StringBuilder(formD.Length);
+        foreach (var ch in formD)
+        {
+            if (CharUnicodeInfo.GetUnicodeCategory(ch) != UnicodeCategory.NonSpacingMark)
+                sb.Append(ch);
+        }
+        return sb.ToString().Normalize(NormalizationForm.FormC);
+    }
 
     private List<ZonaResponseDto> ZonasSeleccionadasDetalle =>
         zonas

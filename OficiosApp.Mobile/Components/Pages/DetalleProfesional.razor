@@ -17,19 +17,39 @@
 
 <div class="h-full flex flex-col bg-slate-50">
     <!-- Header -->
-    <header class="bg-blue-600 text-white px-4 py-3.5 shadow-md z-10 flex items-center gap-3">
-        <button type="button"
-                @onclick="Volver"
-                class="p-1.5 rounded-lg hover:bg-blue-700 active:bg-blue-800 transition-colors">
-            ←
-        </button>
-        <div>
-            <h1 class="text-base font-extrabold">Perfil del Profesional</h1>
-            <p class="text-[11px] text-blue-100">Detalle y solicitud de servicio</p>
+    <header class="bg-blue-600 text-white px-4 py-3.5 shadow-md z-10 flex items-center justify-between gap-3">
+        <div class="flex items-center gap-3 min-w-0">
+            <button type="button"
+                    @onclick="Volver"
+                    class="p-1.5 rounded-lg hover:bg-blue-700 active:bg-blue-800 transition-colors">
+                ←
+            </button>
+            <div class="min-w-0">
+                <h1 class="text-base font-extrabold truncate">Perfil del Profesional</h1>
+                <p class="text-[11px] text-blue-100">Detalle y solicitud de servicio</p>
+            </div>
         </div>
+
+        @if (!cargando && profesional != null && idUsuarioActual != IdProfesional)
+        {
+            <button type="button"
+                    disabled="@actualizandoFavorito"
+                    @onclick="AlternarFavorito"
+                    title="@(esFavorito ? "Quitar de favoritos" : "Guardar en favoritos")"
+                    class="p-2 rounded-xl bg-white/15 hover:bg-white/25 active:scale-90 transition-all text-lg shrink-0">
+                @(esFavorito ? "❤️" : "🤍")
+            </button>
+        }
     </header>
 
     <main class="p-4 flex-1 overflow-y-auto space-y-4">
+        @if (!string.IsNullOrWhiteSpace(mensajeFavorito))
+        {
+            <div class="px-3.5 py-2.5 rounded-xl text-xs font-semibold border @(favoritoOk ? "bg-emerald-50 text-emerald-700 border-emerald-200" : "bg-red-50 text-red-700 border-red-200")">
+                @mensajeFavorito
+            </div>
+        }
+
         @if (cargando)
         {
             <div class="flex flex-col justify-center items-center py-14 bg-white rounded-2xl border border-gray-100">
@@ -213,15 +233,11 @@
 
                     <div>
                         <label class="block text-xs font-semibold text-gray-600 mb-1">Localidad / Ciudad del servicio *</label>
-                        <select @bind="idZonaServicio"
-                                disabled="@(!horarios.Any())"
-                                class="w-full p-2.5 rounded-xl border border-gray-300 text-xs outline-none focus:border-blue-500 bg-white disabled:bg-gray-100">
-                            <option value="0">— Seleccioná tu ciudad o localidad —</option>
-                            @foreach (var z in ZonasDisponiblesParaCita)
-                            {
-                                <option value="@z.IdZona">@z.NombreCompleto</option>
-                            }
-                        </select>
+                        <SelectorCiudad Zonas="ZonasDisponiblesParaCita"
+                                        @bind-Value="idZonaServicio"
+                                        TextoTodas="Escribí o seleccioná tu ciudad..."
+                                        MostrarOpcionTodas="false"
+                                        Disabled="@(!horarios.Any())" />
                         @if (profesional.IdsZonas.Any())
                         {
                             <span class="text-[10px] text-gray-400 mt-0.5 block">Mostrando las localidades donde trabaja @profesional.Nombre.</span>
@@ -418,6 +434,9 @@
         var tareaHorarios = ProfesionalService.ObtenerHorariosAsync(IdProfesional);
         var tareaFotos = ProfesionalService.ObtenerFotosTrabajosAsync(IdProfesional);
         var tareaResenas = CitaService.ObtenerResenasProfesionalAsync(IdProfesional);
+        var tareaFav = idUsuarioActual != IdProfesional
+            ? ProfesionalService.EsFavoritoAsync(IdProfesional)
+            : Task.FromResult(false);
 
         profesional = await tareaPro;
         categorias = await tareaCats;
@@ -425,6 +444,7 @@
         horarios = await tareaHorarios;
         fotosPortfolio = await tareaFotos;
         resenas = await tareaResenas;
+        esFavorito = await tareaFav;
 
         var disponibles = ZonasDisponiblesParaCita;
         if (Ubicacion.IdZonaSeleccionada != 0 && disponibles.Any(z => z.IdZona == Ubicacion.IdZonaSeleccionada))
@@ -442,6 +462,34 @@
         }
 
         cargando = false;
+    }
+
+    private bool esFavorito = false;
+    private bool actualizandoFavorito = false;
+    private string? mensajeFavorito;
+    private bool favoritoOk = false;
+
+    private async Task AlternarFavorito()
+    {
+        actualizandoFavorito = true;
+        mensajeFavorito = null;
+
+        if (esFavorito)
+        {
+            var res = await ProfesionalService.EliminarFavoritoAsync(IdProfesional);
+            favoritoOk = res.Exito;
+            mensajeFavorito = res.Mensaje;
+            if (res.Exito) esFavorito = false;
+        }
+        else
+        {
+            var res = await ProfesionalService.AgregarFavoritoAsync(IdProfesional);
+            favoritoOk = res.Exito;
+            mensajeFavorito = res.Mensaje;
+            if (res.Exito) esFavorito = true;
+        }
+
+        actualizandoFavorito = false;
     }
 
     private DateTime CalcularProximoTurnoValido()

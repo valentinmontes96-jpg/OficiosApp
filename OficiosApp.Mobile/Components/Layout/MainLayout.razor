@@ -80,10 +80,10 @@
             </button>
 
             <button type="button"
-                    class="flex flex-col items-center cursor-pointer text-amber-600 hover:text-amber-700 transition-colors"
-                    @onclick="VolverAModoProfesional">
-                <span class="text-lg mb-0.5">🧰</span>
-                <span class="font-extrabold">Modo Pro</span>
+                    class="flex flex-col items-center cursor-pointer hover:text-rose-600 transition-colors"
+                    @onclick='() => Nav.NavigateTo("/favoritos")'>
+                <span class="text-lg mb-0.5">❤️</span>
+                <span class="font-semibold">Favoritos</span>
             </button>
         }
         else
@@ -107,6 +107,13 @@
                     @onclick='() => Nav.NavigateTo("/urgencias")'>
                 <span class="text-lg mb-0.5">🚨</span>
                 <span class="font-semibold">Urgencias</span>
+            </button>
+
+            <button type="button"
+                    class="flex flex-col items-center cursor-pointer hover:text-rose-600 transition-colors"
+                    @onclick='() => Nav.NavigateTo("/favoritos")'>
+                <span class="text-lg mb-0.5">❤️</span>
+                <span class="font-semibold">Favoritos</span>
             </button>
         }
 

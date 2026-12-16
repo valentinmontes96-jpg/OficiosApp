@@ -3,7 +3,9 @@ using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using OficiosApp.Shared.Dtos.Base;
+using OficiosApp.Shared.Dtos.Favoritos;
 using OficiosApp.Shared.Dtos.HorariosAtencion;
+using OficiosApp.Shared.Dtos.Notificaciones;
 using OficiosApp.Shared.Dtos.Portfolio;
 using OficiosApp.Shared.Dtos.Profesionales;
 using OficiosApp.Shared.Dtos.Zonas;
@@ -395,5 +397,146 @@ public class ProfesionalMobileService : IProfesionalMobileService
             return previewNormalizada;
 
         return normalizada;
+    }
+
+    // ==================== FAVORITOS ====================
+
+    public async Task<List<FavoritoResponseDto>> ObtenerMisFavoritosAsync()
+    {
+        try
+        {
+            var resp = await _httpClient.GetFromJsonAsync<BaseResponse<List<FavoritoResponseDto>>>("api/favoritos/mis-favoritos");
+            return resp?.Success == true && resp.Data != null ? resp.Data : new List<FavoritoResponseDto>();
+        }
+        catch
+        {
+            return new List<FavoritoResponseDto>();
+        }
+    }
+
+    public async Task<bool> EsFavoritoAsync(int idProfesional)
+    {
+        try
+        {
+            var resp = await _httpClient.GetFromJsonAsync<BaseResponse<bool>>($"api/favoritos/comprobar/{idProfesional}");
+            return resp?.Success == true && resp.Data;
+        }
+        catch
+        {
+            return false;
+        }
+    }
+
+    public async Task<(bool Exito, string Mensaje)> AgregarFavoritoAsync(int idProfesional)
+    {
+        try
+        {
+            var resp = await _httpClient.PostAsJsonAsync("api/favoritos", new AgregarFavoritoDto
+            {
+                IdUsuarioProfesional = idProfesional
+            });
+            if (resp.IsSuccessStatusCode)
+                return (true, "Agregado a tus favoritos.");
+
+            try
+            {
+                var err = await resp.Content.ReadFromJsonAsync<BaseResponse<bool>>();
+                if (!string.IsNullOrWhiteSpace(err?.ErrorMessage))
+                    return (false, err.ErrorMessage);
+            }
+            catch { }
+
+            return (false, $"No se pudo guardar (HTTP {(int)resp.StatusCode}).");
+        }
+        catch (Exception ex)
+        {
+            return (false, "Error de conexión: " + ex.Message);
+        }
+    }
+
+    public async Task<(bool Exito, string Mensaje)> EliminarFavoritoAsync(int idProfesional)
+    {
+        try
+        {
+            var resp = await _httpClient.DeleteAsync($"api/favoritos/{idProfesional}");
+            if (resp.IsSuccessStatusCode)
+                return (true, "Quitado de tus favoritos.");
+
+            return (false, $"No se pudo quitar (HTTP {(int)resp.StatusCode}).");
+        }
+        catch (Exception ex)
+        {
+            return (false, "Error de conexión: " + ex.Message);
+        }
+    }
+
+    // ==================== NOTIFICACIONES ====================
+
+    public async Task<List<NotificacionResponseDto>> ObtenerMisNotificacionesAsync(bool soloNoLeidas = false)
+    {
+        try
+        {
+            var url = soloNoLeidas ? "api/notificaciones?soloNoLeidas=true" : "api/notificaciones";
+            var resp = await _httpClient.GetFromJsonAsync<BaseResponse<List<NotificacionResponseDto>>>(url);
+            return resp?.Success == true && resp.Data != null ? resp.Data : new List<NotificacionResponseDto>();
+        }
+        catch
+        {
+            return new List<NotificacionResponseDto>();
+        }
+    }
+
+    public async Task<int> ContarNotificacionesNoLeidasAsync()
+    {
+        try
+        {
+            var resp = await _httpClient.GetFromJsonAsync<BaseResponse<int>>("api/notificaciones/contador-no-leidas");
+            return resp?.Success == true ? resp.Data : 0;
+        }
+        catch
+        {
+            return 0;
+        }
+    }
+
+    public async Task<bool> MarcarNotificacionLeidaAsync(int idNotificacion)
+    {
+        try
+        {
+            using var req = new HttpRequestMessage(HttpMethod.Patch, $"api/notificaciones/{idNotificacion}/leer");
+            var resp = await _httpClient.SendAsync(req);
+            return resp.IsSuccessStatusCode;
+        }
+        catch
+        {
+            return false;
+        }
+    }
+
+    public async Task<bool> MarcarTodasNotificacionesLeidasAsync()
+    {
+        try
+        {
+            using var req = new HttpRequestMessage(HttpMethod.Patch, "api/notificaciones/leer-todas");
+            var resp = await _httpClient.SendAsync(req);
+            return resp.IsSuccessStatusCode;
+        }
+        catch
+        {
+            return false;
+        }
+    }
+
+    public async Task<bool> EliminarNotificacionAsync(int idNotificacion)
+    {
+        try
+        {
+            var resp = await _httpClient.DeleteAsync($"api/notificaciones/{idNotificacion}");
+            return resp.IsSuccessStatusCode;
+        }
+        catch
+        {
+            return false;
+        }
     }
 }

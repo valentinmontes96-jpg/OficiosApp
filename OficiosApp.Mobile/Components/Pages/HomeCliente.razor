@@ -30,6 +30,19 @@
 
         <div class="flex items-center gap-1">
             <button type="button"
+                    @onclick='() => Nav.NavigateTo("/notificaciones")'
+                    class="relative p-2 text-white hover:bg-blue-700 active:bg-blue-800 rounded-lg transition-colors flex items-center justify-center text-base"
+                    title="Notificaciones">
+                <span>🔔</span>
+                @if (notificacionesNoLeidas > 0)
+                {
+                    <span class="absolute top-1 right-1 min-w-[16px] h-4 px-1 rounded-full bg-red-500 text-white text-[10px] font-extrabold flex items-center justify-center leading-none shadow-sm">
+                        @(notificacionesNoLeidas > 9 ? "9+" : notificacionesNoLeidas.ToString())
+                    </span>
+                }
+            </button>
+
+            <button type="button"
                     @onclick="AlternarTema"
                     class="p-2 text-white hover:bg-blue-700 active:bg-blue-800 rounded-lg transition-colors flex items-center justify-center text-base"
                     title="@(esOscuro ? "Cambiar a modo claro" : "Cambiar a modo oscuro")">
@@ -252,16 +265,20 @@
         var tareaCats = CategoriaService.ObtenerCategoriasAsync();
         var tareaPros = ProfesionalService.ObtenerTodosAsync();
         var tareaZonas = ProfesionalService.ObtenerZonasAsync();
+        var tareaNotifs = ProfesionalService.ContarNotificacionesNoLeidasAsync();
 
         categorias = await tareaCats;
         profesionales = await tareaPros;
         zonas = await tareaZonas;
+        notificacionesNoLeidas = await tareaNotifs;
 
         if (idZonaFiltro != 0 && !zonas.Any(z => z.IdZona == idZonaFiltro))
             idZonaFiltro = 0;
 
         cargando = false;
     }
+
+    private int notificacionesNoLeidas = 0;
 
     private async Task RestablecerYRecargar()
     {

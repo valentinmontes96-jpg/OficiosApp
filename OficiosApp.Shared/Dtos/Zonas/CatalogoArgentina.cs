@@ -1,9 +1,6 @@
 namespace OficiosApp.Shared.Dtos.Zonas;
 
-/// <summary>
-/// Catálogo base reutilizable de las 24 jurisdicciones argentinas y localidades de La Pampa.
-/// Sirve como semilla oficial en DataSeeder y como respaldo en clientes si la API remota aún no fue redesplegada.
-/// </summary>
+// Catálogo base de las 24 jurisdicciones argentinas y localidades de La Pampa.
 public static class CatalogoArgentina
 {
     public static readonly string[] Provincias =
@@ -42,10 +39,8 @@ public static class CatalogoArgentina
             })
             .ToList();
 
-    /// <summary>
-    /// Si una zona proviene de una versión previa de la API sin provincia informada,
-    /// completa Provincia/IdProvincia cuando coincide con una ciudad conocida de La Pampa.
-    /// </summary>
+    // Si una zona proviene de una versión previa de la API sin provincia informada,
+    // completa Provincia/IdProvincia cuando coincide con una ciudad conocida de La Pampa.
     public static void EnriquecerZonasSinProvincia(
         IEnumerable<ZonaResponseDto> zonas,
         IReadOnlyList<ProvinciaResponseDto> provincias)

@@ -1,0 +1,835 @@
+@page "/admin/reputacion"
+@attribute [Authorize]
+@rendermode @(new InteractiveServerRenderMode(prerender: false))
+@using OficiosApp.Shared.Dtos.Profesionales
+@using OficiosApp.Shared.Dtos.Resenas
+@using OficiosApp.Shared.Dtos.Usuarios
+@using OficiosApp.Web.Services
+@using MudBlazor
+@inject IUsuarioService UsuarioService
+@inject IProfesionalService ProfesionalService
+@inject IResenaWebService ResenaService
+@inject ICategoriaService CategoriaService
+@inject NavigationManager Navigation
+@inject ISnackbar Snackbar
+
+<PageTitle>Reputación y Reseñas — OficiosApp</PageTitle>
+
+<MudThemeProvider Theme="AdminTheme" IsDarkMode="true" />
+<MudPopoverProvider />
+<MudSnackbarProvider />
+
+<AuthorizeView>
+    <Authorized>
+        @{
+            var idRol = context.User.FindFirst("IdRol")?.Value;
+            if (idRol != "1")
+            {
+                Navigation.NavigateTo("/solo-movil");
+            }
+        }
+
+        <MudContainer MaxWidth="MaxWidth.ExtraLarge" Class="pt-8 pb-16 minimal-bg">
+
+            <!-- Header y KPIs de Reputación -->
+            <MudStack Row="true" Justify="Justify.SpaceBetween" AlignItems="AlignItems.End" Class="mb-6 flex-wrap gap-4">
+                <MudStack Spacing="0">
+                    <MudText Typo="Typo.overline" Style="color: #f59e0b; letter-spacing: 2px; font-weight: 600;">
+                        Auditoría de Calidad
+                    </MudText>
+                    <MudText Typo="Typo.h3" Style="font-weight: 800; letter-spacing: -1px; color: #f8fafc;">
+                        Reputación & Reseñas
+                    </MudText>
+                    <MudText Typo="Typo.subtitle1" Style="color: #94a3b8; font-weight: 300;">
+                        Evaluá las calificaciones y comentarios de cada profesional para controlar la calidad y suspender cuentas si es necesario.
+                    </MudText>
+                </MudStack>
+
+                <MudStack Row="true" Spacing="2" Class="flex-wrap">
+                    <MudChip T="string" Style="background-color: #0f172a; border: 1px solid #334155; color: #cbd5e1;">
+                        Profesionales: <strong class="ms-1" style="color: #ffffff;">@profesionales.Count</strong>
+                    </MudChip>
+                    <MudChip T="string" Style="background-color: rgba(245, 158, 11, 0.12); border: 1px solid rgba(245, 158, 11, 0.3); color: #fbbf24;">
+                        Reseñas totales: <strong class="ms-1">@totalResenasGlobales</strong>
+                    </MudChip>
+                    <MudChip T="string" Style="background-color: rgba(239, 68, 68, 0.12); border: 1px solid rgba(239, 68, 68, 0.35); color: #f87171;">
+                        Baja reputación (&lt; 3★): <strong class="ms-1">@profesionales.Count(p => p.TotalResenas > 0 && p.Promedio < 3.0)</strong>
+                    </MudChip>
+                    <MudChip T="string" Style="background-color: rgba(148, 163, 184, 0.12); border: 1px solid rgba(148, 163, 184, 0.3); color: #cbd5e1;">
+                        Dados de baja: <strong class="ms-1">@profesionales.Count(p => !p.Activo)</strong>
+                    </MudChip>
+                </MudStack>
+            </MudStack>
+
+            <!-- Barra de Filtros -->
+            <MudPaper Class="pa-4 mb-6 filter-bar rounded-xl" Elevation="0" Outlined="true">
+                <MudGrid Spacing="3" AlignItems="AlignItems.Center">
+                    <MudItem xs="12" md="6">
+                        <MudTextField @bind-Value="filtroTexto"
+                                      Placeholder="Buscar por nombre, apellido, email u oficio..."
+                                      Adornment="Adornment.Start"
+                                      AdornmentIcon="@Icons.Material.Rounded.Search"
+                                      Clearable="true"
+                                      Variant="Variant.Outlined"
+                                      Margin="Margin.Dense"
+                                      Immediate="true" />
+                    </MudItem>
+
+                    <MudItem xs="12" sm="8" md="4">
+                        <MudSelect T="string"
+                                   @bind-Value="filtroComportamiento"
+                                   Label="Filtrar por Evaluación"
+                                   Variant="Variant.Outlined"
+                                   Margin="Margin.Dense"
+                                   Adornment="Adornment.Start"
+                                   AdornmentIcon="@Icons.Material.Rounded.FilterList">
+                            <MudSelectItem Value="@("todos")">Todos los profesionales</MudSelectItem>
+                            <MudSelectItem Value="@("critico")">🔴 Crítico / Baja calificación (&lt; 3.0 ★)</MudSelectItem>
+                            <MudSelectItem Value="@("observacion")">🟡 En observación (3.0 a 3.9 ★)</MudSelectItem>
+                            <MudSelectItem Value="@("bueno")">🟢 Bien calificados (≥ 4.0 ★)</MudSelectItem>
+                            <MudSelectItem Value="@("sin_resenas")">⚪ Sin reseñas todavía</MudSelectItem>
+                            <MudSelectItem Value="@("inactivos")">⛔ Dados de baja (suspendidos)</MudSelectItem>
+                        </MudSelect>
+                    </MudItem>
+
+                    <MudItem xs="12" sm="4" md="2" Class="d-flex justify-end">
+                        <MudButton Variant="Variant.Outlined"
+                                   StartIcon="@Icons.Material.Rounded.Refresh"
+                                   OnClick="CargarDatos"
+                                   Disabled="@cargando"
+                                   FullWidth="true"
+                                   Class="action-btn py-2">
+                            Actualizar
+                        </MudButton>
+                    </MudItem>
+                </MudGrid>
+            </MudPaper>
+
+            <!-- Tabla de Profesionales y Calificaciones -->
+            <MudTable Items="@ProfesionalesFiltrados"
+                      Dense="true"
+                      Hover="true"
+                      Loading="@cargando"
+                      LoadingProgressColor="Color.Warning"
+                      Elevation="0"
+                      Outlined="true"
+                      Class="users-table rounded-xl overflow-hidden"
+                      RowsPerPage="15">
+                <HeaderContent>
+                    <MudTh>
+                        <MudTableSortLabel SortBy="new Func<ProfesionalEvaluacionVm, object>(x => x.NombreCompleto)">Profesional</MudTableSortLabel>
+                    </MudTh>
+                    <MudTh>Oficios</MudTh>
+                    <MudTh>
+                        <MudTableSortLabel SortBy="new Func<ProfesionalEvaluacionVm, object>(x => x.Promedio)">Calificación</MudTableSortLabel>
+                    </MudTh>
+                    <MudTh>Evaluación</MudTh>
+                    <MudTh>Estado</MudTh>
+                    <MudTh Style="text-align: right;">Acciones</MudTh>
+                </HeaderContent>
+
+                <RowTemplate Context="prof">
+                    <MudTd DataLabel="Profesional">
+                        <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="2">
+                            @if (!string.IsNullOrWhiteSpace(prof.FotoPerfilUrl))
+                            {
+                                <img src="@prof.FotoPerfilUrl" alt="Foto" style="width: 36px; height: 36px; border-radius: 50%; object-fit: cover; border: 1px solid #334155;" />
+                            }
+                            else
+                            {
+                                <MudAvatar Size="Size.Small" Style="background-color: #1e293b; color: #fbbf24; font-weight: 700;">
+                                    @prof.Iniciales
+                                </MudAvatar>
+                            }
+                            <div>
+                                <MudText Typo="Typo.body2" Style="font-weight: 700; color: #f8fafc;">@prof.NombreCompleto</MudText>
+                                <MudText Typo="Typo.caption" Style="color: #94a3b8;">@prof.Email @(string.IsNullOrWhiteSpace(prof.Telefono) ? "" : $"• {prof.Telefono}")</MudText>
+                            </div>
+                        </MudStack>
+                    </MudTd>
+
+                    <MudTd DataLabel="Oficios">
+                        @if (prof.Oficios.Count > 0)
+                        {
+                            <div class="d-flex flex-wrap gap-1">
+                                @foreach (var oficio in prof.Oficios.Take(3))
+                                {
+                                    <span class="tag-oficio">@oficio</span>
+                                }
+                                @if (prof.Oficios.Count > 3)
+                                {
+                                    <span class="tag-oficio">+@(prof.Oficios.Count - 3)</span>
+                                }
+                            </div>
+                        }
+                        else
+                        {
+                            <MudText Typo="Typo.caption" Style="color: #64748b;">Sin oficios asignados</MudText>
+                        }
+                    </MudTd>
+
+                    <MudTd DataLabel="Calificación">
+                        @if (prof.TotalResenas > 0)
+                        {
+                            <MudStack Spacing="0">
+                                <div class="d-flex align-center gap-1">
+                                    <span style="color: #fbbf24; font-size: 0.95rem; letter-spacing: 1px;">@DibujarEstrellas(prof.Promedio)</span>
+                                    <strong style="color: #f8fafc; font-size: 0.9rem;">@prof.Promedio.ToString("0.0")</strong>
+                                </div>
+                                <MudText Typo="Typo.caption" Style="color: #94a3b8;">
+                                    @prof.TotalResenas @(prof.TotalResenas == 1 ? "reseña" : "reseñas")
+                                </MudText>
+                            </MudStack>
+                        }
+                        else
+                        {
+                            <MudText Typo="Typo.caption" Style="color: #64748b;">Sin calificaciones</MudText>
+                        }
+                    </MudTd>
+
+                    <MudTd DataLabel="Evaluación">
+                        @if (prof.TotalResenas == 0)
+                        {
+                            <MudChip T="string" Size="Size.Small" Style="background-color: rgba(148,163,184,0.12); color: #94a3b8; border: 1px solid rgba(148,163,184,0.25);">
+                                Sin datos
+                            </MudChip>
+                        }
+                        else if (prof.Promedio < 3.0)
+                        {
+                            <MudChip T="string" Size="Size.Small" Style="background-color: rgba(239,68,68,0.14); color: #f87171; border: 1px solid rgba(239,68,68,0.35); font-weight: 700;">
+                                🔴 Revisar / Baja
+                            </MudChip>
+                        }
+                        else if (prof.Promedio < 4.0)
+                        {
+                            <MudChip T="string" Size="Size.Small" Style="background-color: rgba(245,158,11,0.14); color: #fbbf24; border: 1px solid rgba(245,158,11,0.35); font-weight: 700;">
+                                🟡 En observación
+                            </MudChip>
+                        }
+                        else
+                        {
+                            <MudChip T="string" Size="Size.Small" Style="background-color: rgba(16,185,129,0.14); color: #34d399; border: 1px solid rgba(16,185,129,0.35); font-weight: 700;">
+                                🟢 Buen desempeño
+                            </MudChip>
+                        }
+                    </MudTd>
+
+                    <MudTd DataLabel="Estado">
+                        @if (prof.Activo)
+                        {
+                            <MudChip T="string" Size="Size.Small" Color="Color.Success" Variant="Variant.Outlined">Activo</MudChip>
+                        }
+                        else
+                        {
+                            <MudChip T="string" Size="Size.Small" Color="Color.Error" Variant="Variant.Filled">Dado de baja</MudChip>
+                        }
+                    </MudTd>
+
+                    <MudTd DataLabel="Acciones" Style="text-align: right; white-space: nowrap;">
+                        <MudButton Size="Size.Small"
+                                   Variant="Variant.Outlined"
+                                   Color="Color.Warning"
+                                   StartIcon="@Icons.Material.Rounded.RateReview"
+                                   OnClick="@(() => AbrirModalResenas(prof))"
+                                   Style="text-transform: none; font-weight: 600; border-radius: 8px; margin-right: 6px;">
+                            Reseñas (@prof.TotalResenas)
+                        </MudButton>
+
+                        @if (prof.Activo)
+                        {
+                            <MudButton Size="Size.Small"
+                                       Variant="Variant.Outlined"
+                                       Color="Color.Error"
+                                       StartIcon="@Icons.Material.Rounded.Block"
+                                       OnClick="@(() => AbrirConfirmacionEstado(prof))"
+                                       Style="text-transform: none; font-weight: 600; border-radius: 8px;">
+                                Dar de baja
+                            </MudButton>
+                        }
+                        else
+                        {
+                            <MudButton Size="Size.Small"
+                                       Variant="Variant.Outlined"
+                                       Color="Color.Success"
+                                       StartIcon="@Icons.Material.Rounded.CheckCircle"
+                                       OnClick="@(() => AbrirConfirmacionEstado(prof))"
+                                       Style="text-transform: none; font-weight: 600; border-radius: 8px;">
+                                Reactivar
+                            </MudButton>
+                        }
+                    </MudTd>
+                </RowTemplate>
+
+                <NoRecordsContent>
+                    <div class="pa-8 text-center">
+                        <MudIcon Icon="@Icons.Material.Rounded.StarOutline" Size="Size.Large" Style="color: #475569;" />
+                        <MudText Typo="Typo.subtitle1" Style="color: #94a3b8;" Class="mt-2">
+                            No se encontraron profesionales con ese criterio de búsqueda.
+                        </MudText>
+                    </div>
+                </NoRecordsContent>
+
+                <PagerContent>
+                    <MudTablePager PageSizeOptions="new int[] { 15, 30, 50 }"
+                                   RowsPerPageString="Profesionales por página:"
+                                   InfoFormat="{first_item}-{last_item} de {all_items}" />
+                </PagerContent>
+            </MudTable>
+
+        </MudContainer>
+
+        <!-- MODAL 1: Detalle de Reseñas del Profesional -->
+        <MudOverlay Visible="mostrarModalResenas" DarkBackground="true" Absolute="false" ZIndex="1300">
+            <MudPaper Class="pa-6 modal-paper rounded-xl" Outlined="true" Elevation="24" Style="width: 94vw; max-width: 680px; max-height: 86vh; display: flex; flex-direction: column;">
+                @if (profesionalSeleccionado != null)
+                {
+                    <!-- Encabezado -->
+                    <MudStack Row="true" Justify="Justify.SpaceBetween" AlignItems="AlignItems.Center" Class="pb-4 mb-4" Style="border-bottom: 1px solid #334155;">
+                        <div>
+                            <MudText Typo="Typo.h6" Style="font-weight: 800; color: #f8fafc;">
+                                ⭐ Reseñas de @profesionalSeleccionado.NombreCompleto
+                            </MudText>
+                            <MudText Typo="Typo.caption" Style="color: #94a3b8;">
+                                @profesionalSeleccionado.Email •
+                                @if (profesionalSeleccionado.TotalResenas > 0)
+                                {
+                                    <strong style="color: #fbbf24;">Promedio @profesionalSeleccionado.Promedio.ToString("0.0") / 5</strong>
+                                    <span> (@profesionalSeleccionado.TotalResenas reseñas)</span>
+                                }
+                                else
+                                {
+                                    <span>Sin calificaciones registradas</span>
+                                }
+                            </MudText>
+                        </div>
+                        <MudIconButton Icon="@Icons.Material.Rounded.Close" Size="Size.Small" OnClick="CerrarModalResenas" Style="color: #cbd5e1;" />
+                    </MudStack>
+
+                    <!-- Lista desplazable de reseñas -->
+                    <div style="overflow-y: auto; flex: 1; padding-right: 4px;">
+                        @if (cargandoResenasModal)
+                        {
+                            <div class="d-flex justify-center pa-8">
+                                <MudProgressCircular Indeterminate="true" Color="Color.Warning" />
+                            </div>
+                        }
+                        else if (resenasModal.Count == 0)
+                        {
+                            <MudAlert Severity="Severity.Info" Variant="Variant.Outlined" Style="border-radius: 10px;">
+                                Este profesional todavía no recibió reseñas de clientes.
+                            </MudAlert>
+                        }
+                        else
+                        {
+                            <MudStack Spacing="3">
+                                @foreach (var r in resenasModal)
+                                {
+                                    <MudPaper Class="pa-4 rounded-lg review-card" Elevation="0" Outlined="true">
+                                        <MudStack Row="true" Justify="Justify.SpaceBetween" AlignItems="AlignItems.Start" Class="mb-2">
+                                            <div>
+                                                <div class="d-flex align-center gap-2">
+                                                    <span style="color: #fbbf24; font-size: 0.95rem;">@DibujarEstrellas(r.Puntuacion)</span>
+                                                    <span class="@ClaseBadgePuntuacion(r.Puntuacion)">@r.Puntuacion / 5</span>
+                                                </div>
+                                                <MudText Typo="Typo.caption" Style="color: #94a3b8; display: block; margin-top: 4px;">
+                                                    Por <strong style="color: #e2e8f0;">@(string.IsNullOrWhiteSpace(r.NombreCliente) ? $"Cliente #{r.IdUsuarioCliente}" : r.NombreCliente)</strong>
+                                                    @if (!string.IsNullOrWhiteSpace(r.EmailCliente))
+                                                    {
+                                                        <span> (@r.EmailCliente)</span>
+                                                    }
+                                                    • @r.FechaCreacion.ToLocalTime().ToString("dd/MM/yyyy HH:mm")
+                                                </MudText>
+                                            </div>
+
+                                            <MudTooltip Text="Eliminar reseña inapropiada">
+                                                <MudIconButton Icon="@Icons.Material.Rounded.DeleteOutline"
+                                                               Size="Size.Small"
+                                                               Color="Color.Error"
+                                                               Disabled="@procesandoAccion"
+                                                               OnClick="@(() => EliminarResenaAsync(r))" />
+                                            </MudTooltip>
+                                        </MudStack>
+
+                                        <MudText Typo="Typo.body2" Style="color: #e2e8f0; white-space: pre-wrap;">
+                                            @(string.IsNullOrWhiteSpace(r.Comentario) ? "Sin comentario escrito." : $"\"{r.Comentario}\"")
+                                        </MudText>
+                                    </MudPaper>
+                                }
+                            </MudStack>
+                        }
+                    </div>
+
+                    <!-- Pie del modal con acción rápida de baja/reactivación -->
+                    <MudStack Row="true" Justify="Justify.SpaceBetween" AlignItems="AlignItems.Center" Class="pt-4 mt-4 flex-wrap gap-2" Style="border-top: 1px solid #334155;">
+                        @if (profesionalSeleccionado.Activo)
+                        {
+                            <MudButton Color="Color.Error"
+                                       Variant="Variant.Filled"
+                                       StartIcon="@Icons.Material.Rounded.Block"
+                                       OnClick="@(() => AbrirConfirmacionEstado(profesionalSeleccionado))"
+                                       Style="text-transform: none; font-weight: 700; border-radius: 8px;">
+                                Dar de baja al profesional
+                            </MudButton>
+                        }
+                        else
+                        {
+                            <MudButton Color="Color.Success"
+                                       Variant="Variant.Filled"
+                                       StartIcon="@Icons.Material.Rounded.CheckCircle"
+                                       OnClick="@(() => AbrirConfirmacionEstado(profesionalSeleccionado))"
+                                       Style="text-transform: none; font-weight: 700; border-radius: 8px;">
+                                Reactivar profesional
+                            </MudButton>
+                        }
+
+                        <MudButton OnClick="CerrarModalResenas" Style="color: #cbd5e1; text-transform: none;">
+                            Cerrar
+                        </MudButton>
+                    </MudStack>
+                }
+            </MudPaper>
+        </MudOverlay>
+
+        <!-- MODAL 2: Confirmación de Baja Lógica / Reactivación -->
+        <MudOverlay Visible="mostrarModalConfirmacion" DarkBackground="true" Absolute="false" ZIndex="1400">
+            <MudPaper Class="pa-6 modal-paper rounded-xl" Outlined="true" Elevation="24" Style="width: 92vw; max-width: 460px;">
+                @if (profesionalParaCambioEstado != null)
+                {
+                    bool vaADarDeBaja = profesionalParaCambioEstado.Activo;
+
+                    <MudStack Spacing="3">
+                        <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="2">
+                            <MudIcon Icon="@(vaADarDeBaja ? Icons.Material.Rounded.WarningAmber : Icons.Material.Rounded.CheckCircleOutline)"
+                                     Color="@(vaADarDeBaja ? Color.Error : Color.Success)"
+                                     Size="Size.Large" />
+                            <MudText Typo="Typo.h6" Style="font-weight: 800; color: #f8fafc;">
+                                @(vaADarDeBaja ? "Confirmar Baja de Profesional" : "Confirmar Reactivación")
+                            </MudText>
+                        </MudStack>
+
+                        <MudText Typo="Typo.body2" Style="color: #cbd5e1;">
+                            @if (vaADarDeBaja)
+                            {
+                                <span>
+                                    ¿Seguro que querés dar de baja a <strong>@profesionalParaCambioEstado.NombreCompleto</strong>
+                                    (promedio <strong>@(profesionalParaCambioEstado.TotalResenas > 0 ? profesionalParaCambioEstado.Promedio.ToString("0.0") + " ★" : "sin reseñas")</strong>)?
+                                </span>
+                            }
+                            else
+                            {
+                                <span>
+                                    ¿Querés reactivar la cuenta de <strong>@profesionalParaCambioEstado.NombreCompleto</strong> para que vuelva a aparecer en la aplicación móvil?
+                                </span>
+                            }
+                        </MudText>
+
+                        <MudAlert Severity="@(vaADarDeBaja ? Severity.Warning : Severity.Info)" Variant="Variant.Outlined" Dense="true" Style="border-radius: 8px;">
+                            @if (vaADarDeBaja)
+                            {
+                                <span>Se aplicará una <strong>baja lógica</strong>: dejará de aparecer en búsquedas y no podrá iniciar sesión, pero se conserva todo el historial de citas y reseñas.</span>
+                            }
+                            else
+                            {
+                                <span>El profesional volverá a figurar activo en los resultados de búsqueda y podrá iniciar sesión normalmente.</span>
+                            }
+                        </MudAlert>
+
+                        <MudStack Row="true" Justify="Justify.FlexEnd" Spacing="2" Class="pt-2">
+                            <MudButton OnClick="CerrarConfirmacionEstado" Disabled="@procesandoAccion" Style="color: #cbd5e1; text-transform: none;">
+                                Cancelar
+                            </MudButton>
+                            <MudButton Color="@(vaADarDeBaja ? Color.Error : Color.Success)"
+                                       Variant="Variant.Filled"
+                                       Disabled="@procesandoAccion"
+                                       OnClick="ConfirmarCambioEstadoAsync"
+                                       Style="text-transform: none; font-weight: 700; border-radius: 8px;">
+                                @(procesandoAccion ? "Aplicando..." : (vaADarDeBaja ? "Sí, dar de baja" : "Sí, reactivar"))
+                            </MudButton>
+                        </MudStack>
+                    </MudStack>
+                }
+            </MudPaper>
+        </MudOverlay>
+
+    </Authorized>
+    <NotAuthorized>
+        <MudContainer MaxWidth="MaxWidth.Small" Class="d-flex justify-center align-center" Style="min-height: 100vh;">
+            <MudPaper Class="pa-8 text-center rounded-xl" Elevation="3" Style="background-color: #0b0f19; border: 1px solid #1e293b;">
+                <MudIcon Icon="@Icons.Material.Rounded.Security" Size="Size.Large" Style="color: var(--mud-palette-error);" Class="mb-4" />
+                <MudText Typo="Typo.h5" Style="font-weight: 700; color: #f8fafc;" Class="mb-2">Acceso Denegado</MudText>
+                <MudText Typo="Typo.body2" Style="color: #94a3b8;" Class="mb-6">Necesitás privilegios de administrador para evaluar profesionales.</MudText>
+                <MudButton Variant="Variant.Filled" Color="Color.Warning" Href="/login" Style="border-radius: 8px; font-weight: 700; color: #05080f;">
+                    Ir a Iniciar Sesión
+                </MudButton>
+            </MudPaper>
+        </MudContainer>
+    </NotAuthorized>
+</AuthorizeView>
+
+<style>
+    .minimal-bg {
+        background-color: #05080f;
+        min-height: 100vh;
+    }
+
+    .filter-bar, .users-table, .modal-paper, .review-card {
+        background-color: #0b0f19 !important;
+        border: 1px solid #1e293b !important;
+    }
+
+    .action-btn {
+        border-color: #334155 !important;
+        color: #e2e8f0 !important;
+        text-transform: none !important;
+        border-radius: 8px !important;
+    }
+
+    .tag-oficio {
+        display: inline-block;
+        background: rgba(56, 189, 248, 0.12);
+        border: 1px solid rgba(56, 189, 248, 0.28);
+        color: #7dd3fc;
+        font-size: 0.74rem;
+        font-weight: 600;
+        padding: 2px 8px;
+        border-radius: 999px;
+    }
+
+    .badge-star-low {
+        background: rgba(239, 68, 68, 0.18);
+        color: #f87171;
+        border: 1px solid rgba(239, 68, 68, 0.4);
+        padding: 1px 8px;
+        border-radius: 999px;
+        font-size: 0.75rem;
+        font-weight: 700;
+    }
+
+    .badge-star-mid {
+        background: rgba(245, 158, 11, 0.18);
+        color: #fbbf24;
+        border: 1px solid rgba(245, 158, 11, 0.4);
+        padding: 1px 8px;
+        border-radius: 999px;
+        font-size: 0.75rem;
+        font-weight: 700;
+    }
+
+    .badge-star-high {
+        background: rgba(16, 185, 129, 0.18);
+        color: #34d399;
+        border: 1px solid rgba(16, 185, 129, 0.4);
+        padding: 1px 8px;
+        border-radius: 999px;
+        font-size: 0.75rem;
+        font-weight: 700;
+    }
+</style>
+
+@code {
+    private readonly MudTheme AdminTheme = new()
+    {
+        PaletteDark = new PaletteDark()
+        {
+            Background = "#05080f",
+            Surface = "#0b0f19",
+            Primary = "#f59e0b",
+            Warning = "#f59e0b",
+            Error = "#ef4444",
+            Success = "#10b981",
+            TextPrimary = "#f8fafc",
+            TextSecondary = "#94a3b8"
+        }
+    };
+
+    private bool cargando = true;
+    private string filtroTexto = string.Empty;
+    private string filtroComportamiento = "todos";
+
+    private List<ProfesionalEvaluacionVm> profesionales = new();
+    private List<ResenaResponseDto> todasLasResenas = new();
+    private int totalResenasGlobales;
+
+    // Modal de Reseñas
+    private bool mostrarModalResenas = false;
+    private bool cargandoResenasModal = false;
+    private ProfesionalEvaluacionVm? profesionalSeleccionado;
+    private List<ResenaResponseDto> resenasModal = new();
+
+    // Modal de Confirmación de Baja / Reactivación
+    private bool mostrarModalConfirmacion = false;
+    private bool procesandoAccion = false;
+    private ProfesionalEvaluacionVm? profesionalParaCambioEstado;
+
+    protected override async Task OnInitializedAsync()
+    {
+        await CargarDatos();
+    }
+
+    private async Task CargarDatos()
+    {
+        cargando = true;
+        StateHasChanged();
+
+        try
+        {
+            var tUsuarios = UsuarioService.ObtenerTodosAsync();
+            var tProfs = ProfesionalService.ObtenerTodosAsync();
+            var tResenas = ResenaService.ObtenerTodasAsync();
+            var tCategorias = CategoriaService.ObtenerTodasAsync();
+
+            await Task.WhenAll(tUsuarios, tProfs, tResenas, tCategorias);
+
+            var usuarios = tUsuarios.Result;
+            var profsActivos = tProfs.Result;
+            todasLasResenas = tResenas.Result;
+            var categorias = tCategorias.Result;
+
+            totalResenasGlobales = todasLasResenas.Count;
+
+            var profPorId = profsActivos.ToDictionary(p => p.IdUsuario);
+            var catPorId = categorias.ToDictionary(c => c.IdCategoria, c => c.Nombre);
+            var resenasPorProf = todasLasResenas
+                .GroupBy(r => r.IdUsuarioProfesional)
+                .ToDictionary(g => g.Key, g => g.OrderByDescending(x => x.FechaCreacion).ToList());
+
+            // Incluimos todos los usuarios con rol Profesional (IdRol == 3) o que figuren en PROFESIONALES / RESENAS,
+            // tanto activos como dados de baja, para poder evaluarlos y reactivarlos si corresponde.
+            var usuariosProf = usuarios
+                .Where(u => u.IdRol == 3 || profPorId.ContainsKey(u.IdUsuario) || resenasPorProf.ContainsKey(u.IdUsuario))
+                .ToList();
+
+            var lista = new List<ProfesionalEvaluacionVm>();
+
+            foreach (var u in usuariosProf)
+            {
+                profPorId.TryGetValue(u.IdUsuario, out var infoProf);
+                resenasPorProf.TryGetValue(u.IdUsuario, out var resenasProf);
+                resenasProf ??= new List<ResenaResponseDto>();
+
+                var nombresOficios = infoProf?.IdsCategorias
+                    .Where(id => catPorId.ContainsKey(id))
+                    .Select(id => catPorId[id])
+                    .Distinct()
+                    .ToList() ?? new List<string>();
+
+                double promedio = resenasProf.Count > 0
+                    ? Math.Round(resenasProf.Average(r => (double)r.Puntuacion), 1)
+                    : (infoProf?.PromedioCalificacion ?? 0);
+
+                lista.Add(new ProfesionalEvaluacionVm
+                {
+                    IdUsuario = u.IdUsuario,
+                    Nombre = u.Nombre ?? string.Empty,
+                    Apellido = u.Apellido ?? string.Empty,
+                    Email = u.Email ?? string.Empty,
+                    Telefono = u.Telefono ?? string.Empty,
+                    Activo = u.Activo,
+                    FotoPerfilUrl = infoProf?.FotoPerfilUrl,
+                    Oficios = nombresOficios,
+                    Promedio = promedio,
+                    TotalResenas = resenasProf.Count > 0 ? resenasProf.Count : (infoProf?.TotalResenas ?? 0),
+                    Resenas = resenasProf
+                });
+            }
+
+            // Orden inteligente: primero los de menor calificación con reseñas (los que requieren atención), luego el resto
+            profesionales = lista
+                .OrderByDescending(p => p.TotalResenas > 0 && p.Promedio < 3.0)
+                .ThenBy(p => p.TotalResenas > 0 ? p.Promedio : 99)
+                .ThenBy(p => p.NombreCompleto)
+                .ToList();
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add($"Error al cargar datos de reputación: {ex.Message}", Severity.Error);
+        }
+        finally
+        {
+            cargando = false;
+            StateHasChanged();
+        }
+    }
+
+    private IEnumerable<ProfesionalEvaluacionVm> ProfesionalesFiltrados
+    {
+        get
+        {
+            IEnumerable<ProfesionalEvaluacionVm> query = profesionales;
+
+            query = filtroComportamiento switch
+            {
+                "critico" => query.Where(p => p.TotalResenas > 0 && p.Promedio < 3.0),
+                "observacion" => query.Where(p => p.TotalResenas > 0 && p.Promedio >= 3.0 && p.Promedio < 4.0),
+                "bueno" => query.Where(p => p.TotalResenas > 0 && p.Promedio >= 4.0),
+                "sin_resenas" => query.Where(p => p.TotalResenas == 0),
+                "inactivos" => query.Where(p => !p.Activo),
+                _ => query
+            };
+
+            if (!string.IsNullOrWhiteSpace(filtroTexto))
+            {
+                var t = filtroTexto.Trim();
+                query = query.Where(p =>
+                    p.NombreCompleto.Contains(t, StringComparison.OrdinalIgnoreCase) ||
+                    p.Email.Contains(t, StringComparison.OrdinalIgnoreCase) ||
+                    p.Oficios.Any(o => o.Contains(t, StringComparison.OrdinalIgnoreCase)));
+            }
+
+            return query;
+        }
+    }
+
+    private async Task AbrirModalResenas(ProfesionalEvaluacionVm prof)
+    {
+        profesionalSeleccionado = prof;
+        mostrarModalResenas = true;
+        cargandoResenasModal = true;
+        StateHasChanged();
+
+        try
+        {
+            var resenasApi = await ResenaService.ObtenerPorProfesionalAsync(prof.IdUsuario);
+            resenasModal = resenasApi.OrderByDescending(r => r.FechaCreacion).ToList();
+            prof.Resenas = resenasModal;
+            prof.TotalResenas = resenasModal.Count;
+            prof.Promedio = resenasModal.Count > 0 ? Math.Round(resenasModal.Average(r => (double)r.Puntuacion), 1) : 0;
+        }
+        catch
+        {
+            resenasModal = prof.Resenas;
+        }
+        finally
+        {
+            cargandoResenasModal = false;
+            StateHasChanged();
+        }
+    }
+
+    private void CerrarModalResenas()
+    {
+        mostrarModalResenas = false;
+        profesionalSeleccionado = null;
+        resenasModal = new();
+    }
+
+    private async Task EliminarResenaAsync(ResenaResponseDto resena)
+    {
+        procesandoAccion = true;
+        StateHasChanged();
+
+        try
+        {
+            var ok = await ResenaService.EliminarAsync(resena.IdResena);
+            if (ok)
+            {
+                resenasModal.RemoveAll(r => r.IdResena == resena.IdResena);
+                if (profesionalSeleccionado != null)
+                {
+                    profesionalSeleccionado.Resenas = resenasModal;
+                    profesionalSeleccionado.TotalResenas = resenasModal.Count;
+                    profesionalSeleccionado.Promedio = resenasModal.Count > 0
+                        ? Math.Round(resenasModal.Average(r => (double)r.Puntuacion), 1)
+                        : 0;
+                }
+                totalResenasGlobales = Math.Max(0, totalResenasGlobales - 1);
+                Snackbar.Add("Reseña eliminada correctamente.", Severity.Success);
+            }
+            else
+            {
+                Snackbar.Add("No se pudo eliminar la reseña.", Severity.Error);
+            }
+        }
+        finally
+        {
+            procesandoAccion = false;
+            StateHasChanged();
+        }
+    }
+
+    private void AbrirConfirmacionEstado(ProfesionalEvaluacionVm prof)
+    {
+        profesionalParaCambioEstado = prof;
+        mostrarModalConfirmacion = true;
+    }
+
+    private void CerrarConfirmacionEstado()
+    {
+        mostrarModalConfirmacion = false;
+        profesionalParaCambioEstado = null;
+    }
+
+    private async Task ConfirmarCambioEstadoAsync()
+    {
+        if (profesionalParaCambioEstado == null)
+            return;
+
+        procesandoAccion = true;
+        StateHasChanged();
+
+        try
+        {
+            bool nuevoEstado = !profesionalParaCambioEstado.Activo;
+            var ok = await UsuarioService.ActualizarAsync(profesionalParaCambioEstado.IdUsuario, new ActualizarUsuarioAdminDto
+            {
+                Nombre = profesionalParaCambioEstado.Nombre,
+                Apellido = profesionalParaCambioEstado.Apellido,
+                Telefono = profesionalParaCambioEstado.Telefono,
+                IdRol = 3,
+                Activo = nuevoEstado
+            });
+
+            if (ok)
+            {
+                profesionalParaCambioEstado.Activo = nuevoEstado;
+                Snackbar.Add(
+                    nuevoEstado
+                        ? $"Cuenta de {profesionalParaCambioEstado.NombreCompleto} reactivada."
+                        : $"{profesionalParaCambioEstado.NombreCompleto} fue dado de baja (baja lógica).",
+                    nuevoEstado ? Severity.Success : Severity.Warning);
+                CerrarConfirmacionEstado();
+            }
+            else
+            {
+                Snackbar.Add("No se pudo actualizar el estado del profesional.", Severity.Error);
+            }
+        }
+        finally
+        {
+            procesandoAccion = false;
+            StateHasChanged();
+        }
+    }
+
+    private static string DibujarEstrellas(double puntaje)
+    {
+        int llenas = (int)Math.Round(puntaje, MidpointRounding.AwayFromZero);
+        llenas = Math.Clamp(llenas, 0, 5);
+        return new string('★', llenas) + new string('☆', 5 - llenas);
+    }
+
+    private static string ClaseBadgePuntuacion(byte p) => p switch
+    {
+        <= 2 => "badge-star-low",
+        3 => "badge-star-mid",
+        _ => "badge-star-high"
+    };
+
+    private sealed class ProfesionalEvaluacionVm
+    {
+        public int IdUsuario { get; set; }
+        public string Nombre { get; set; } = string.Empty;
+        public string Apellido { get; set; } = string.Empty;
+        public string NombreCompleto => $"{Nombre} {Apellido}".Trim();
+        public string Iniciales =>
+            $"{(Nombre.Length > 0 ? Nombre[0] : 'P')}{(Apellido.Length > 0 ? Apellido[0] : ' ')}".Trim().ToUpperInvariant();
+        public string Email { get; set; } = string.Empty;
+        public string Telefono { get; set; } = string.Empty;
+        public bool Activo { get; set; }
+        public string? FotoPerfilUrl { get; set; }
+        public List<string> Oficios { get; set; } = new();
+        public double Promedio { get; set; }
+        public int TotalResenas { get; set; }
+        public List<ResenaResponseDto> Resenas { get; set; } = new();
+    }
+}

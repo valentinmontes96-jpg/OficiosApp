@@ -1,0 +1,152 @@
+@page "/notificaciones"
+@using OficiosApp.Shared.Dtos.Notificaciones
+@using OficiosApp.Mobile.Services
+@inject IProfesionalMobileService ProfesionalService
+@inject IAuthService AuthService
+@inject IModoUsuarioService ModoUsuario
+@inject NavigationManager Nav
+
+<div class="h-full flex flex-col bg-slate-50">
+    <!-- Header -->
+    <header class="bg-slate-900 text-white px-4 py-3.5 shadow-md z-10 flex items-center justify-between gap-2">
+        <div class="flex items-center gap-2.5">
+            <button type="button"
+                    @onclick="Volver"
+                    class="p-1.5 rounded-lg hover:bg-slate-800 active:bg-slate-700 transition-colors">
+                ←
+            </button>
+            <div>
+                <h1 class="text-base font-extrabold leading-tight">🔔 Notificaciones</h1>
+                <p class="text-[11px] text-slate-300">
+                    @(NoLeidasCount > 0 ? $"{NoLeidasCount} sin leer" : "Estás al día")
+                </p>
+            </div>
+        </div>
+
+        @if (NoLeidasCount > 0)
+        {
+            <button type="button"
+                    disabled="@procesando"
+                    @onclick="MarcarTodasLeidas"
+                    class="px-2.5 py-1.5 bg-amber-500 text-slate-950 font-extrabold rounded-lg text-[11px] active:scale-95 transition-all shrink-0">
+                Leer todas
+            </button>
+        }
+    </header>
+
+    <main class="p-4 flex-1 overflow-y-auto space-y-2.5">
+        @if (cargando)
+        {
+            <div class="flex flex-col justify-center items-center py-14 bg-white rounded-2xl border border-gray-100 shadow-sm">
+                <div class="animate-spin rounded-full h-8 w-8 border-b-2 border-slate-800 mb-3"></div>
+                <span class="text-gray-500 text-xs font-medium">Cargando avisos...</span>
+            </div>
+        }
+        else if (notificaciones.Count == 0)
+        {
+            <div class="bg-white p-8 rounded-2xl text-center shadow-sm border border-gray-200 space-y-2">
+                <span class="text-4xl block">🔕</span>
+                <p class="text-gray-800 text-sm font-bold">No tenés notificaciones</p>
+                <p class="text-gray-500 text-xs">
+                    Cuando recibas una nueva solicitud de cita o cambie el estado de un turno, vas a verlo acá.
+                </p>
+            </div>
+        }
+        else
+        {
+            @foreach (var n in notificaciones)
+            {
+                <div class="p-3.5 rounded-2xl border shadow-sm transition-all @(n.Leida ? "bg-white border-gray-200" : "bg-blue-50 border-blue-300")">
+                    <div class="flex items-start justify-between gap-2">
+                        <div class="min-w-0 flex-1 cursor-pointer" @onclick="() => AbrirNotificacion(n)">
+                            <div class="flex items-center gap-1.5">
+                                @if (!n.Leida)
+                                {
+                                    <span class="w-2 h-2 rounded-full bg-blue-600 shrink-0"></span>
+                                }
+                                <h2 class="text-xs font-extrabold text-gray-900 truncate">@n.Titulo</h2>
+                            </div>
+                            <p class="text-xs text-gray-600 mt-1 leading-relaxed">@n.Mensaje</p>
+                            <span class="block text-[10px] text-gray-400 mt-1.5">
+                                @n.FechaCreacion.ToLocalTime().ToString("dd/MM/yyyy HH:mm")
+                            </span>
+                        </div>
+
+                        <button type="button"
+                                disabled="@procesando"
+                                @onclick="() => EliminarNotificacion(n.IdNotificacion)"
+                                title="Eliminar notificación"
+                                class="p-1.5 text-gray-400 hover:text-red-600 rounded-lg text-xs shrink-0">
+                            🗑️
+                        </button>
+                    </div>
+                </div>
+            }
+        }
+    </main>
+</div>
+
+@code {
+    private bool cargando = true;
+    private bool procesando = false;
+    private bool esProfesional = false;
+    private List<NotificacionResponseDto> notificaciones = new();
+
+    private int NoLeidasCount => notificaciones.Count(n => !n.Leida);
+
+    protected override async Task OnInitializedAsync()
+    {
+        var idRol = await AuthService.ObtenerIdRolAsync();
+        esProfesional = idRol == 3;
+        notificaciones = await ProfesionalService.ObtenerMisNotificacionesAsync();
+        cargando = false;
+    }
+
+    private async Task AbrirNotificacion(NotificacionResponseDto n)
+    {
+        if (!n.Leida)
+        {
+            var ok = await ProfesionalService.MarcarNotificacionLeidaAsync(n.IdNotificacion);
+            if (ok) n.Leida = true;
+        }
+
+        if (string.Equals(n.Tipo, "Cita", StringComparison.OrdinalIgnoreCase))
+        {
+            if (esProfesional && !ModoUsuario.ViendoComoCliente)
+                Nav.NavigateTo("/solicitudes-profesional");
+            else
+                Nav.NavigateTo("/citas");
+        }
+    }
+
+    private async Task MarcarTodasLeidas()
+    {
+        procesando = true;
+        var ok = await ProfesionalService.MarcarTodasNotificacionesLeidasAsync();
+        if (ok)
+        {
+            foreach (var n in notificaciones) n.Leida = true;
+        }
+        procesando = false;
+    }
+
+    private async Task EliminarNotificacion(int idNotificacion)
+    {
+        procesando = true;
+        var ok = await ProfesionalService.EliminarNotificacionAsync(idNotificacion);
+        if (ok)
+        {
+            notificaciones.RemoveAll(x => x.IdNotificacion == idNotificacion);
+        }
+        procesando = false;
+    }
+
+    private void Volver()
+    {
+        if (esProfesional && !ModoUsuario.ViendoComoCliente)
+            Nav.NavigateTo("/home-profesional");
+        else
+            Nav.NavigateTo("/home-cliente");
+    }
+}
+

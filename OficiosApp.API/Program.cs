@@ -84,20 +84,21 @@ try
 
         var scheme = new OpenApiSecurityScheme
         {
-            Description = "Autorización JWT usando Bearer. Formato: 'Bearer {token}'",
+            Description = "Pegá únicamente el token JWT obtenido en /api/Auth/login (Swagger agrega 'Bearer ' automáticamente).",
             Name = "Authorization",
             In = ParameterLocation.Header,
-            Type = SecuritySchemeType.ApiKey,
-            Scheme = "Bearer"
+            Type = SecuritySchemeType.Http,
+            Scheme = "bearer",
+            BearerFormat = "JWT"
         };
 
         options.AddSecurityDefinition("Bearer", scheme);
 
-        // Se pasa la expresión lambda (doc => ...) que requiere la firma actual
+        // En Microsoft.OpenApi 2.x es obligatorio pasar `doc` para que Swagger adjunte el header Authorization
         options.AddSecurityRequirement(doc => new OpenApiSecurityRequirement
         {
             {
-                new OpenApiSecuritySchemeReference("Bearer"),
+                new OpenApiSecuritySchemeReference("Bearer", doc),
                 new List<string>()
             }
         });

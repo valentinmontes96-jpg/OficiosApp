@@ -71,13 +71,24 @@ public class FavoritoService : IFavoritoService
 
         var profesional = await _unitOfWork.Profesionales.ObtenerPorIdAsync(idUsuarioProfesional);
         if (profesional == null)
-            return new BaseResponse<bool> { Success = false, ErrorMessage = "El profesional no existe." };
+        {
+            var usrPro = await _unitOfWork.Usuarios.ObtenerPorIdAsync(idUsuarioProfesional);
+            if (usrPro == null || !usrPro.Activo)
+                return new BaseResponse<bool> { Success = false, ErrorMessage = "El profesional no existe." };
+
+            await _unitOfWork.Profesionales.AgregarAsync(new Profesional
+            {
+                IdUsuario = idUsuarioProfesional,
+                UltimaActualizacionDisponibilidad = DateTime.UtcNow
+            });
+            await _unitOfWork.GuardarCambiosAsync();
+        }
 
         var favoritos = await _unitOfWork.Favoritos.ObtenerTodosAsync();
         var yaExiste = favoritos.Any(f => f.IdUsuarioCliente == idUsuarioCliente && f.IdUsuarioProfesional == idUsuarioProfesional);
 
         if (yaExiste)
-            return new BaseResponse<bool> { Success = false, ErrorMessage = "El profesional ya está en tu lista de favoritos." };
+            return new BaseResponse<bool> { Success = true, Data = true };
 
         if (await _unitOfWork.Clientes.ObtenerPorIdAsync(idUsuarioCliente) == null)
         {
