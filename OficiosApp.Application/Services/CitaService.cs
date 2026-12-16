@@ -206,20 +206,60 @@ public class CitaService : ICitaService
 
         await _unitOfWork.HistorialEstadosCita.AgregarAsync(entradaHistorial);
 
-        var idDestinatario = idUsuarioAccion == cita.IdUsuarioProfesional
+        var accionDelProfesional = idUsuarioAccion == cita.IdUsuarioProfesional;
+        var idDestinatario = accionDelProfesional
             ? cita.IdUsuarioCliente
             : cita.IdUsuarioProfesional;
 
+        var actor = await _unitOfWork.Usuarios.ObtenerPorIdAsync(idUsuarioAccion);
+        var nombreActor = actor != null
+            ? $"{actor.Nombre} {actor.Apellido}".Trim()
+            : (accionDelProfesional ? "El profesional" : "El cliente");
+
         var estadoEntidad = await _unitOfWork.EstadosCita.ObtenerPorIdAsync(nuevoIdEstado);
         var nombreEstado = estadoEntidad?.Nombre ?? ResolverNombreEstadoFallback(nuevoIdEstado);
-        var textoObs = string.IsNullOrWhiteSpace(observaciones) ? "" : $" Motivo: {observaciones.Trim()}";
-        var mensajeCambio = $"La cita #{cita.IdCita} ({cita.FechaServicioPactada:dd/MM HH:mm}) cambió a estado {nombreEstado}.{textoObs}";
+        var textoObs = string.IsNullOrWhiteSpace(observaciones) ? "" : $" ({observaciones.Trim()})";
+
+        string tituloNotif;
+        string mensajeCambio;
+
+        switch (nuevoIdEstado)
+        {
+            case 2: // Confirmada / Aceptada
+                tituloNotif = "¡Tu cita fue aceptada!";
+                mensajeCambio = $"{nombreActor} aceptó tu cita para el {cita.FechaServicioPactada:dd/MM HH:mm} en {cita.DireccionServicio}.";
+                break;
+
+            case 4: // Completada
+                tituloNotif = "¡Trabajo completado!";
+                mensajeCambio = $"{nombreActor} marcó como completada tu cita del {cita.FechaServicioPactada:dd/MM HH:mm}. Ya podés calificar el servicio.";
+                break;
+
+            case 3: // Cancelada / Rechazada
+                if (accionDelProfesional)
+                {
+                    tituloNotif = "Tu solicitud fue rechazada";
+                    mensajeCambio = $"{nombreActor} no pudo aceptar tu cita del {cita.FechaServicioPactada:dd/MM HH:mm}.{textoObs}";
+                }
+                else
+                {
+                    tituloNotif = "Cita cancelada por el cliente";
+                    mensajeCambio = $"{nombreActor} canceló la cita del {cita.FechaServicioPactada:dd/MM HH:mm}.{textoObs}";
+                }
+                break;
+
+            default:
+                tituloNotif = $"Cita {nombreEstado}";
+                mensajeCambio = $"La cita #{cita.IdCita} ({cita.FechaServicioPactada:dd/MM HH:mm}) cambió a estado {nombreEstado}.{textoObs}";
+                break;
+        }
+
         if (mensajeCambio.Length > 250) mensajeCambio = mensajeCambio[..247] + "...";
 
         await _unitOfWork.Notificaciones.AgregarAsync(new Notificacion
         {
             IdUsuarioDestinatario = idDestinatario,
-            Titulo = $"Cita {nombreEstado}",
+            Titulo = tituloNotif,
             Mensaje = mensajeCambio,
             Tipo = "Cita",
             ReferenciaId = cita.IdCita,
