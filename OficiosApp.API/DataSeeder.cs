@@ -26,7 +26,6 @@ public static class DataSeeder
         }
         else
         {
-            // Asegurar alineación de nombres con la convención de toda la plataforma (2 = Cliente, 3 = Profesional)
             var rol2 = await context.Roles.FirstOrDefaultAsync(r => r.IdRol == 2);
             var rol3 = await context.Roles.FirstOrDefaultAsync(r => r.IdRol == 3);
             if (rol2 != null && rol3 != null && rol2.Nombre == "Profesional" && rol3.Nombre == "Cliente")
@@ -40,7 +39,7 @@ public static class DataSeeder
         }
 
         // 2. Estados de Citas / Solicitudes
-        if (!await context.EstadosCita.AnyAsync()) // Cambiá EstadosCita por el nombre de tu DbSet si es distinto
+        if (!await context.EstadosCita.AnyAsync()) 
         {
             var estados = new List<EstadoCita>
             {
@@ -89,12 +88,12 @@ public static class DataSeeder
                 var adminUser = new Usuario
                 {
                     Email = adminEmail,
-                    PasswordHash = BCrypt.Net.BCrypt.HashPassword(adminPassword), // Cambiar a 'Clave' o 'Contrasena' según tu entidad
+                    PasswordHash = BCrypt.Net.BCrypt.HashPassword(adminPassword), 
                     Nombre = config["AdminSeed:Nombre"] ?? "Super",
                     Apellido = config["AdminSeed:Apellido"] ?? "Admin",
                     IdRol = adminRol.IdRol,
-                    FechaRegistro = DateTime.UtcNow, // Cambiar a 'FechaAlta' o similar si usaste otro
-                    Activo = true // Cambiar a 'Estado' si es necesario
+                    FechaRegistro = DateTime.UtcNow,
+                    Activo = true 
                 };
 
                 await context.Usuarios.AddAsync(adminUser);
@@ -103,10 +102,8 @@ public static class DataSeeder
         }
     }
 
-    // ---------------------------------------------------------------------
     // Provincias de Argentina y ciudades iniciales (La Pampa completa).
-    // Para sumar otra provincia: agregar sus ciudades a CiudadesPorProvincia.
-    // ---------------------------------------------------------------------
+    // Para sumar otra provincia agregá sus ciudades a CiudadesPorProvincia.
     private static readonly Dictionary<string, string[]> CiudadesPorProvincia = new()
     {
         ["La Pampa"] = CatalogoArgentina.CiudadesLaPampa
@@ -114,7 +111,7 @@ public static class DataSeeder
 
     private static async Task SeedProvinciasYCiudadesAsync(ApplicationDbContext context)
     {
-        // Provincias (agrega solo las que faltan)
+        // Provincias 
         var existentes = await context.Provincias.Select(p => p.Nombre).ToListAsync();
         var faltantes = CatalogoArgentina.Provincias
             .Where(n => !existentes.Contains(n, StringComparer.OrdinalIgnoreCase))
@@ -127,7 +124,7 @@ public static class DataSeeder
             await context.SaveChangesAsync();
         }
 
-        // Ciudades por provincia (agrega solo las que faltan)
+        // Ciudades por provincia 
         foreach (var (nombreProvincia, ciudades) in CiudadesPorProvincia)
         {
             var provincia = await context.Provincias.FirstOrDefaultAsync(p => p.Nombre == nombreProvincia);
